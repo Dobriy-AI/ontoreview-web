@@ -1,0 +1,45 @@
+# Developing alongside upstream OntoReview
+
+## Why a companion repository
+
+Keep one implementation of ontology assessment. The original repository continues to own its engine and local UI. This repository adapts that engine to a hosted product. Its independent Git history is intentional.
+
+A fork is useful when preparing changes to the engine itself. Using a long-lived UI fork would instead make both applications edit the same NiceGUI files, global session model and configuration code. Each upstream UI change would then require reconciliation. The existing UI has process-global session state, so adding a login control alone would not make it multiuser.
+
+Developing server mode inside the original repository is also reasonable if its maintainers want to own the hosted product and shared release process. The companion approach keeps that organisational commitment optional while allowing both products to share engine improvements immediately after a tested dependency update.
+
+## Current boundary
+
+`pyproject.toml` contains the authoritative full upstream commit. `uv.lock` records its resolved dependency graph. The adapter calls `build.check` with an explicit `Config`, then uses the upstream JSON result builder. This last helper is in `cli_evaluate`, so the compatibility tests protect an integration seam that may change. A small public engine result API is a suitable future upstream contribution.
+
+The current adapter covers built-in rules only. Its contract tests exercise real findings, result shape and coverage, source hashing, unchanged input, ignored local configuration, disabled imports and malformed input. They run without network access. They do not establish multiuser isolation or container confinement.
+
+## Adopt an upstream improvement
+
+1. Review the upstream change and choose its full commit SHA or resolve a release tag to a SHA.
+2. Create a branch in this repository, for example `deps/ontoreview-<short-sha>`.
+3. Update the dependency using the chosen SHA:
+
+   ```sh
+   uv add 'ontoreview @ git+https://github.com/sensein/ontoreview.git@FULL_COMMIT_SHA'
+   uv run --locked pytest -q
+   ```
+
+4. Review both `pyproject.toml` and `uv.lock`, plus changed findings on representative fixtures. A passing schema test does not prove unchanged scientific results.
+5. Open a pull request with the upstream comparison link, relevant behaviour changes and test results. Merge only after compatibility succeeds.
+6. Once a hosted release exists, build an immutable worker image, validate it in staging and update its digest through the infrastructure repository. Rollback restores the previous image and configuration, not just a Git branch.
+
+There is no automatic deployment or scheduled update in this repository. CI runs on push and pull request, and can be started manually. Later contracts should cover each newly exposed capability, especially repair source hashes, documentation outputs and evaluator settings.
+
+## Where to make changes
+
+| Change | Location |
+| --- | --- |
+| New quality rule, parser correction, repair algorithm or documentation output | Upstream OntoReview, followed by a dependency update here |
+| Account menu, organisations, workspace access or upload interaction | This repository |
+| Queue lifecycle, worker adapter, result presentation or artifact authorization | This repository |
+| Domain, credentials, ingress, storage classes or cluster capacity | Infrastructure repository |
+
+If an urgent engine fix cannot wait for upstream, use a clearly identified temporary fork commit in the dependency. Link the upstream contribution and replace that pin when merged. Avoid accumulating an untracked copy or monkey patches here.
+
+Git dependencies and lock behaviour follow the [uv dependency documentation](https://docs.astral.sh/uv/concepts/projects/dependencies/).

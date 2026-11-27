@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ontoreview-web"
+version = "0.1.0"
+description = "Web service integration for the OntoReview ontology assessment engine"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+license = "MIT"
+dependencies = [
+  "ontoreview @ git+https://github.com/sensein/ontoreview.git@840bc1c91d24a1c1940f4e8a944f695917d08bb2",
+]
+
+[project.scripts]
+ontoreview-web-check = "ontoreview_web.engine:main"
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "pytest-socket>=0.7,<1"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ontoreview_web"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--disable-socket"

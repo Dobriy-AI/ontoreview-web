@@ -1,0 +1,8 @@
+@prefix ex: <https://example.org/ontology/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+ex: a owl:Ontology .
+ex:Document a owl:Class .
+ex:Report a owl:Class .
+ex:Report rdfs:subClassOf ex:Document .
