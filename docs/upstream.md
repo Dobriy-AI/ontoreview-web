@@ -4,6 +4,8 @@
 
 Keep one implementation of ontology assessment. The original repository continues to own its engine and local UI. This repository adapts that engine to a hosted product. Its independent Git history is intentional.
 
+Dependency updates bring engine improvements. Changes to upstream NiceGUI screens do not automatically appear in the hosted interface. Port those deliberately or extract useful components upstream when both applications can share them.
+
 A fork is useful when preparing changes to the engine itself. Using a long-lived UI fork would instead make both applications edit the same NiceGUI files, global session model and configuration code. Each upstream UI change would then require reconciliation. The existing UI has process-global session state, so adding a login control alone would not make it multiuser.
 
 Developing server mode inside the original repository is also reasonable if its maintainers want to own the hosted product and shared release process. The companion approach keeps that organisational commitment optional while allowing both products to share engine improvements immediately after a tested dependency update.
