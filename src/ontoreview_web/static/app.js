@@ -1,8 +1,15 @@
+import {createWorkspacePicker} from './workspace-picker.js'
+
 const element = id => document.getElementById(id)
 let currentWorkspace = ''
 let maxBytes = 0
 let loadGeneration = 0
 let historyTimer
+const workspacePicker = createWorkspacePicker(document.querySelector('.workspace-picker'), workspace => {
+  currentWorkspace = workspace.id
+  feedback('')
+  loadHistory()
+})
 
 function feedback(message) { element('feedback').textContent = message }
 async function api(path, options = {}) {
@@ -64,7 +71,6 @@ async function loadHistory() {
     }
   } catch (error) { if (generation === loadGeneration) feedback(error.message) }
 }
-element('workspace').onchange = () => { currentWorkspace = element('workspace').value; feedback(''); loadHistory() }
 element('refresh').onclick = loadHistory
 element('signout').onclick = async () => { await fetch('/auth/logout', {method: 'POST'}); location.assign('/') }
 element('upload-form').onsubmit = async event => {
@@ -111,9 +117,8 @@ async function start() {
   element('upload-button').disabled = false
   element('result-placeholder').hidden = false
   element('empty').textContent = 'Your assessments will appear here.'
-  element('workspace').replaceChildren(...data.workspaces.map(workspace => new Option(workspace.name, workspace.id)))
-  element('workspace').disabled = false
-  currentWorkspace = element('workspace').value
+  workspacePicker.setOptions(data.workspaces)
+  currentWorkspace = data.workspaces[0]?.id ?? ''
   if (!data.organisations_configured) element('organisation-status').textContent = 'Shared organisations are being connected.'
   await loadHistory()
 }
@@ -132,6 +137,7 @@ function showView() {
   closeMenu()
 }
 function closeMenu() {
+  workspacePicker.close()
   document.querySelector('.service-shell').classList.remove('menu-open')
   element('menu-toggle').setAttribute('aria-expanded', 'false')
   element('main').inert = false

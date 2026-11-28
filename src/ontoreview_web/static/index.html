@@ -7,7 +7,7 @@
   <link rel="icon" href="/presentation/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/presentation/ontoreview.css">
   <link rel="stylesheet" href="/assets/app.css">
-  <script src="/assets/app.js" defer></script>
+  <script src="/assets/app.js" type="module"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -16,8 +16,14 @@
       <button id="menu-close" class="or-button account-signin menu-toggle" type="button">Close menu</button>
       <a class="brand" href="#build"><img src="/presentation/logo.svg" alt="OntoReview, Docs, review and fixes" width="214"></a>
       <div class="organisation-control">
-        <label for="workspace">Organisation</label>
-        <select id="workspace" disabled><option>Sign in to choose</option></select>
+        <span id="workspace-label">Organisation</span>
+        <div class="workspace-picker">
+          <button id="workspace" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="workspace-options" aria-labelledby="workspace-label workspace-value" disabled>
+            <span id="workspace-value">Sign in to choose</span>
+            <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="m1 1 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          </button>
+          <div id="workspace-options" role="listbox" aria-labelledby="workspace-label" hidden></div>
+        </div>
         <p id="organisation-status" class="or-hint"></p>
       </div>
       <nav>
