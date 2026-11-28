@@ -84,6 +84,7 @@ td a { display: block; margin-bottom: 6px; }
 .review-table { width: 100%; font-size: 13px; }
 .review-table td { overflow-wrap: anywhere; min-width: 120px; max-width: 440px; white-space: pre-wrap; }
 .check-coverage { margin-top: 20px; }
+.check-coverage > .table-scroll > table { min-width: 560px; }
 summary { cursor: pointer; }
 .check-coverage summary, .change-group > summary { padding: 12px 0; font-weight: 600; }
 .issue-list { display: grid; gap: 12px; }

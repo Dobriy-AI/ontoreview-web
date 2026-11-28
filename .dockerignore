@@ -5,3 +5,5 @@
 !README.md
 !src/
 !src/**
+!scripts/
+!scripts/install-quality-runtime.py

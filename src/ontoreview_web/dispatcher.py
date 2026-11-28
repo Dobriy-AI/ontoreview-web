@@ -67,11 +67,11 @@ def job_manifest(job, settings):
                                 "capabilities": {"drop": ["ALL"]},
                             },
                             "resources": {
-                                "requests": {"cpu": "100m", "memory": "128Mi"},
+                                "requests": {"cpu": "250m", "memory": "512Mi"},
                                 "limits": {
                                     "cpu": "1",
-                                    "memory": "512Mi",
-                                    "ephemeral-storage": "256Mi",
+                                    "memory": "1Gi",
+                                    "ephemeral-storage": "512Mi",
                                 },
                             },
                             "volumeMounts": [
@@ -82,7 +82,7 @@ def job_manifest(job, settings):
                     ],
                     "volumes": [
                         {"name": "work", "emptyDir": {"sizeLimit": "128Mi"}},
-                        {"name": "tmp", "emptyDir": {"sizeLimit": "32Mi"}},
+                        {"name": "tmp", "emptyDir": {"sizeLimit": "256Mi"}},
                     ],
                 },
             },

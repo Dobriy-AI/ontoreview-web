@@ -41,6 +41,15 @@ jobs:
         run: python -m pip install uv==0.13.10
       - name: Install locked dependencies
         run: uv sync --locked --python ${{ matrix.python }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install quality runtime
+        run: |
+          python scripts/install-quality-runtime.py "$RUNNER_TEMP/quality"
+          echo "$RUNNER_TEMP/quality" >> "$GITHUB_PATH"
+          echo "NLTK_DATA=$RUNNER_TEMP/quality/nltk_data" >> "$GITHUB_ENV"
       - name: Check formatting and imports
         run: |
           uv run --locked ruff check src tests

@@ -5,11 +5,15 @@ WORKDIR /app
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 RUN uv sync --locked --no-dev --no-editable
+COPY scripts/install-quality-runtime.py /app/install-quality-runtime.py
+RUN python /app/install-quality-runtime.py /opt/quality
 
 FROM python:3.12-slim-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends openjdk-17-jre-headless && rm -rf /var/lib/apt/lists/*
 RUN groupadd --gid 10001 ontoreview && useradd --uid 10001 --gid 10001 --no-create-home ontoreview
 COPY --from=builder /app/.venv /app/.venv
-ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 DO_NOT_TRACK=1 ONTOREVIEW_TELEMETRY=off
+COPY --from=builder /opt/quality /opt/quality
+ENV PATH="/app/.venv/bin:/opt/quality:$PATH" NLTK_DATA=/opt/quality/nltk_data PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 DO_NOT_TRACK=1 ONTOREVIEW_TELEMETRY=off
 USER 10001:10001
 WORKDIR /app
 EXPOSE 8080
