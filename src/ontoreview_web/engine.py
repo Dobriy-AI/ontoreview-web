@@ -7,10 +7,10 @@ untrusted input in a disposable worker with filesystem and network restrictions.
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
-from importlib.metadata import entry_points
 import json
 import os
+from datetime import UTC, datetime
+from importlib.metadata import entry_points
 from pathlib import Path
 
 RESULT_SCHEMA = "ontoreview.evaluation/1"
@@ -48,18 +48,29 @@ def assess(source: Path) -> dict:
         competency_questions=[],
         ai={"enabled": False},
         evaluation={
-            "robot": "off", "reasoner": "off", "oops": "off",
-            "ontocheck": "off", "ontocheck_network": False,
-            "iri_checks": "off", "iri_network": False,
-            "iri_repositories": False, "iri_resolve": False,
-            "cdi": "off", "si": "off",
+            "robot": "off",
+            "reasoner": "off",
+            "oops": "off",
+            "ontocheck": "off",
+            "ontocheck_network": False,
+            "iri_checks": "off",
+            "iri_network": False,
+            "iri_repositories": False,
+            "iri_resolve": False,
+            "cdi": "off",
+            "si": "off",
         },
     )
-    started = datetime.now(timezone.utc)
+    started = datetime.now(UTC)
     ontology, report = check(config=config)
     result = result_dict(
-        str(source), ontology, report, config, {"rules"},
-        started, datetime.now(timezone.utc),
+        str(source),
+        ontology,
+        report,
+        config,
+        {"rules"},
+        started,
+        datetime.now(UTC),
     )
     if result.get("schema") != RESULT_SCHEMA:
         raise RuntimeError("Unsupported upstream result schema")
@@ -69,7 +80,9 @@ def assess(source: Path) -> dict:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Assess a trusted local ontology with built-in rules")
+    parser = argparse.ArgumentParser(
+        description="Assess a trusted local ontology with built-in rules"
+    )
     parser.add_argument("source", type=Path)
     args = parser.parse_args()
     print(json.dumps(assess(args.source), indent=2))

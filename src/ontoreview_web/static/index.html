@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OntoReview</title>
+  <link rel="icon" href="/presentation/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/presentation/ontoreview.css">
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="service-shell">
+    <aside id="navigation" class="or-side" aria-label="Main navigation">
+      <button id="menu-close" class="or-button account-signin menu-toggle" type="button">Close menu</button>
+      <a class="brand" href="#build"><img src="/presentation/logo.svg" alt="OntoReview, Docs, review and fixes" width="214"></a>
+      <div class="organisation-control">
+        <label for="workspace">Organisation</label>
+        <select id="workspace" disabled><option>Sign in to choose</option></select>
+        <p id="organisation-status" class="or-hint"></p>
+      </div>
+      <nav>
+        <a href="#build" class="or-nav or-active" id="nav-build" aria-current="page"><img src="/presentation/icons/build.svg" alt="">Build</a>
+        <span class="or-nav" aria-disabled="true" title="Not available in the hosted service yet"><img src="/presentation/icons/issues.svg" alt="">Quality issues</span>
+        <a href="#history" class="or-nav" id="nav-history"><img src="/presentation/icons/history.svg" alt="">Run history</a>
+        <span class="or-nav" aria-disabled="true" title="Not available in the hosted service yet"><img src="/presentation/icons/compare.svg" alt="">Compare</span>
+        <span class="or-nav" aria-disabled="true" title="Not available in the hosted service yet"><img src="/presentation/icons/interop.svg" alt="">Interoperability</span>
+        <span class="or-nav" aria-disabled="true" title="Not available in the hosted service yet"><img src="/presentation/icons/terms.svg" alt="">Term database</span>
+        <span class="or-nav" aria-disabled="true" title="Not available in the hosted service yet"><img src="/presentation/icons/settings.svg" alt="">Settings</span>
+        <span class="or-nav" aria-disabled="true" title="Not available in the hosted service yet"><img src="/presentation/icons/about.svg" alt="">About</span>
+        <span class="or-nav" aria-disabled="true" title="Not available in the hosted service yet"><img src="/presentation/icons/help.svg" alt="">Help</span>
+      </nav>
+      <div class="or-env">
+        <span class="environment-label">Environment</span>
+        <span id="environment">Loading</span>
+        <div class="account" id="account">
+          <a class="or-button account-signin" id="signin" href="/auth/login">Sign in or register</a>
+          <span id="account-name" hidden></span>
+          <button id="signout" class="or-button account-signin" hidden>Sign out</button>
+        </div>
+      </div>
+    </aside>
+    <main id="main">
+      <header class="or-pagehead">
+        <div class="heading-group">
+          <button id="menu-toggle" class="or-button menu-toggle" aria-controls="navigation" aria-expanded="false">Menu</button>
+          <div><h1 id="page-title">New build</h1><p id="page-subtitle">Pick an ontology, choose what to produce, run.</p></div>
+        </div>
+        <button class="or-button primary" type="submit" form="upload-form" id="upload-button" disabled>Run checks</button>
+      </header>
+      <div class="or-body">
+        <div id="feedback" class="or-notice" role="status" aria-live="polite"></div>
+        <div id="build-view" class="build-columns">
+          <form id="upload-form">
+            <fieldset id="assessment-controls" disabled>
+              <section id="upload-panel" class="or-card or-sec">
+                <h2 class="or-h2"><span class="or-step">1</span> Source</h2>
+                <label class="or-label" for="ontology">Ontology file</label>
+                <input id="ontology" name="ontology" type="file" accept=".ttl,.rdf,.owl" required>
+                <p class="or-hint">Choose a Turtle (.ttl) or RDF/XML (.rdf or .owl) file.</p>
+                <p class="or-hint" id="upload-limit"></p>
+              </section>
+              <section class="or-card or-sec">
+                <h2 class="or-h2"><span class="or-step">2</span> Output</h2>
+                <div class="or-opt or-sel"><span class="or-radio" aria-hidden="true"></span><div><span class="or-label">Quality check only</span><p class="or-hint">Built-in ontology rules</p></div><span class="or-tag">.json</span></div>
+              </section>
+            </fieldset>
+          </form>
+          <div>
+            <section id="welcome" class="or-card or-sec empty-result">
+              <h2 class="or-h2">No assessment yet</h2>
+              <p class="or-hint">Sign in to check an ontology and keep its results in your workspace.</p>
+              <a href="/auth/login" class="or-button primary">Sign in or register</a>
+            </section>
+            <section id="result-placeholder" class="or-card or-sec empty-result" hidden>
+              <h2 class="or-h2">No assessment selected</h2>
+              <p class="or-hint">Choose a source and run checks. Previous assessments are available in Run history.</p>
+              <a href="#history" class="or-button">Open run history</a>
+            </section>
+          </div>
+        </div>
+        <section id="history-panel" class="or-card or-sec" hidden>
+          <div class="section-heading"><h2 class="or-h2">Run history</h2><button class="or-button" id="refresh">Refresh</button></div>
+          <p id="empty" class="or-hint">Sign in to view your assessments.</p>
+          <div class="table-scroll" role="region" aria-label="Run history" tabindex="0">
+            <table class="or-table"><thead><tr><th>Ontology</th><th>Status</th><th>Created</th><th>Findings</th><th>Files</th><th>Actions</th></tr></thead><tbody id="jobs"></tbody></table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

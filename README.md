@@ -1,37 +1,70 @@
 # OntoReview Web
 
-Public ontology assessment with simple registration, private workspaces and organisation collaboration, powered by [OntoReview](https://github.com/sensein/ontoreview).
+A web service companion to [OntoReview](https://github.com/sensein/ontoreview), for assessing ontologies in personal and organisation workspaces.
 
-This repository is the web service companion to the upstream engine. It contains an initial rules-only adapter, real-engine compatibility tests and the implementation design. The hosted UI, login, organisation integration and Kubernetes deployment are planned and are not implemented yet.
+The service supports Keycloak sign-in, personal and existing organisation workspaces, private S3 uploads, isolated assessment workers and persistent history. Upload a Turtle or RDF/XML ontology, follow its progress and download the original file or JSON results. The initial assessment profile runs OntoReview's built-in rules.
+
+Available at [ontoreview.net](https://ontoreview.net) and [ontoreview.org](https://ontoreview.org). Both addresses use the same service and data. The interface retains OntoReview's original design.
 
 ## Repository boundary
 
 | Repository | Responsibility |
 | --- | --- |
 | `sensein/ontoreview` | Parsing, checks, evaluation, repairs, documentation and the local application |
-| `Dobriy-AI/ontoreview-web` | Registration and login integration, organisation access, browser workflows, durable jobs, private artifacts and service workers |
-| Infrastructure repository | Environment-specific Kubernetes configuration, identity client registration, secrets, ingress and rollout |
+| `Dobriy-AI/ontoreview-web` | Accounts, workspace access, browser workflows, durable jobs and private files |
+| Infrastructure repository | Kubernetes, identity client registration, secrets, ingress and rollout |
 
-The web repository consumes an immutable upstream commit. Engine improvements are contributed upstream, then adopted by updating the dependency and passing compatibility tests. There is no copied engine tree to reconcile. See [the update procedure](docs/upstream.md) and [service architecture](docs/architecture.md).
+The engine is an immutable Git dependency, not a copied source tree. Improve ontology behaviour upstream, then update the pin and run compatibility tests. See [upstream updates](docs/upstream.md).
 
-## Run the engine integration locally
+Keycloak owns identity, organisations and membership. PostgreSQL owns sessions, workspace references and job metadata. S3 owns original files and results. Temporary files belong on disposable worker storage. The public repository contains no deployment credentials or private style-package source.
 
-Use Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/).
+## Run locally
+
+Use Python 3.12 or 3.13, [uv](https://docs.astral.sh/uv/) and a dedicated PostgreSQL 16 database.
 
 ```sh
 uv sync --locked
+```
+
+Copy [.env.example](.env.example) to a private location outside this checkout. Set the database URL and a random session secret of at least 32 characters. Keep the loopback origin for local work. S3 and identity settings can be left empty to inspect the signed-out interface.
+
+```sh
+uv run --locked ontoreview-web --env-file /private/path/service.env migrate
+uv run --locked ontoreview-web --env-file /private/path/service.env serve --port 4199
+```
+
+Open **http://127.0.0.1:4199/**. Migrations are explicit and are not run by starting the server. Configure a dedicated Keycloak client and private S3 bucket to exercise login and uploads. See [configuration and architecture](docs/architecture.md).
+
+Preserve OntoReview’s original interface design. The web shell reads the original stylesheet, logo and navigation icons directly from the pinned upstream package. Add organisation selection at the top left and the account control below Environment. Do not apply Dobriy AI branding or a replacement theme. Screens whose hosted workflows are not connected remain visibly unavailable.
+
+## Test
+
+```sh
+# Without a database, PostgreSQL integration tests are skipped.
 uv run --locked pytest -q
+
+# Use only a disposable database named ontoreview_test. Tests truncate its tables.
+export ONTOWEB_TEST_DATABASE_URL='postgresql://test:test@127.0.0.1:5432/ontoreview_test'
+uv run --locked pytest -q
+
+# Run the real upstream rules against a trusted local fixture.
 uv run --locked ontoreview-web-check tests/fixtures/example.ttl
 ```
 
-This runs the actual upstream rules on a small local fixture and prints the upstream JSON result. Checks can report ontology problems without failing the execution. Other evaluators are explicitly off, with their coverage preserved in the result. Telemetry, imports, AI and local configuration discovery are disabled by the adapter. Unexpected installed OntoReview plugins cause an error.
+CI runs the full suite against PostgreSQL on both supported Python versions. Identity tests exercise PKCE and signed ID tokens through a simulated provider. Storage tests use controlled S3 responses. These tests do not establish live identity configuration, bucket permissions or Kubernetes isolation.
 
-The adapter is a development boundary, not a parser sandbox. Public uploads must execute in isolated workers with network and filesystem restrictions before this becomes an internet-facing service. No HTTP upload endpoint exists in this initial version.
+## Source map
 
-## First hosted experience
+| Module | Purpose |
+| --- | --- |
+| `app.py`, `static/` | HTTP access checks and browser interface |
+| `presentation.py` | Upstream stylesheet and brand assets, without starting the local UI |
+| `identity.py` | Native Keycloak organisation membership adapter |
+| `database.py`, `migrations/` | Persistence, quotas and atomic queue transitions |
+| `storage.py` | S3 operations and short-lived download links |
+| `engine.py` | Pinned upstream rules-only adapter |
+| `dispatcher.py` | Queue leases, isolated Kubernetes Jobs and private result storage |
+| `worker.py` | Bounded input staging and one assessment per disposable pod |
+| `settings.py`, `cli.py` | Configuration and explicit operations |
 
-Anyone can register through the shared Dobriy AI account flow. Existing account holders use the same sign-in. The account control sits at the bottom left, immediately below Environment. Organisation selection and management sit at the top left, following the existing shared application shell.
-
-Identity comes from Keycloak. Organisations and membership come from Nexus. Ontology data remains private to its workspace unless a later sharing feature explicitly publishes it. Execution runs as bounded jobs on the existing Kubernetes platform.
-
-The first implementation increment is login, organisation selection and a persistent job model. Upload execution follows once ownership checks and worker isolation are verified.
+Organisation creation and invitations, automatic retention cleanup, cancellation, additional evaluation profiles and the remaining upstream workflows are not yet available. The [architecture document](docs/architecture.md) describes the implemented boundaries and deployment requirements.

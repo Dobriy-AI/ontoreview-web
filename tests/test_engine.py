@@ -1,7 +1,7 @@
 """Exercise the actual pinned engine. Network access is disabled by pytest-socket."""
 
-from hashlib import sha256
 import json
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -18,7 +18,9 @@ def test_upstream_result_contract_and_findings():
     assert result["source"]["sha256"] == sha256(original).hexdigest()
     assert result["source"]["location"] == "example.ttl"
     assert result["evaluations"]["rules"]["status"] == "ran"
-    assert all(value["status"] == "off" for name, value in result["evaluations"].items() if name != "rules")
+    assert all(
+        value["status"] == "off" for name, value in result["evaluations"].items() if name != "rules"
+    )
     assert result["issues"]
     assert result["report"]["findings"]
     assert any(finding["rule"] == "OB010" for finding in result["report"]["findings"])
@@ -37,7 +39,9 @@ def test_adjacent_configuration_is_not_loaded(tmp_path, monkeypatch):
 
 def test_imports_are_not_followed(tmp_path):
     source = tmp_path / "example.ttl"
-    source.write_text(FIXTURE.read_text() + '\nex: owl:imports <https://example.invalid/not-fetched.owl> .\n')
+    source.write_text(
+        FIXTURE.read_text() + "\nex: owl:imports <https://example.invalid/not-fetched.owl> .\n"
+    )
     assert assess(source)["evaluations"]["rules"]["status"] == "ran"
 
 
@@ -45,6 +49,7 @@ def test_malformed_input_is_an_error(tmp_path):
     source = tmp_path / "broken.ttl"
     source.write_text("This is not Turtle.")
     from rdflib.plugins.parsers.notation3 import BadSyntax
+
     with pytest.raises(BadSyntax):
         assess(source)
 
