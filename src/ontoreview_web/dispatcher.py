@@ -12,6 +12,7 @@ from kubernetes import client, config
 from kubernetes.client.exceptions import ApiException
 from kubernetes.stream import stream
 
+from .contracts import SCHEMAS, input_limit
 from .database import Database, engine_revision
 from .settings import Settings
 from .storage import ObjectStorage
@@ -70,7 +71,7 @@ def job_manifest(job, settings):
                                 "limits": {
                                     "cpu": "1",
                                     "memory": "512Mi",
-                                    "ephemeral-storage": "128Mi",
+                                    "ephemeral-storage": "256Mi",
                                 },
                             },
                             "volumeMounts": [
@@ -80,7 +81,7 @@ def job_manifest(job, settings):
                         }
                     ],
                     "volumes": [
-                        {"name": "work", "emptyDir": {"sizeLimit": "64Mi"}},
+                        {"name": "work", "emptyDir": {"sizeLimit": "128Mi"}},
                         {"name": "tmp", "emptyDir": {"sizeLimit": "32Mi"}},
                     ],
                 },
@@ -161,6 +162,7 @@ class KubernetesWorkers:
                 "suffix": Path(job["original_name"]).suffix.lower(),
                 "sha256": job["source_sha256"],
                 "engine_revision": job["engine_revision"],
+                "profile": job.get("profile", "rules"),
             },
         )
         while time.monotonic() < deadline:
@@ -196,13 +198,14 @@ def process(job, db, objects, workers, settings):
     try:
         if job["engine_revision"] != engine_revision():
             raise ValueError("Job requires another engine revision")
-        data = objects.read(job["source_key"], settings.max_upload_bytes)
+        profile = job.get("profile", "rules")
+        data = objects.read(job["source_key"], input_limit(profile))
         if hashlib.sha256(data).hexdigest() != job["source_sha256"]:
             raise ValueError("Stored input hash mismatch")
         result, summary = workers.run(job, data)
         document = json.loads(result)
         if (
-            document.get("schema") != "ontoreview.evaluation/1"
+            document.get("schema") != SCHEMAS[profile]
             or document.get("source", {}).get("sha256") != job["source_sha256"]
         ):
             raise ValueError("Invalid result contract")

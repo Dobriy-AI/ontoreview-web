@@ -1,7 +1,7 @@
 // A sidebar listbox with explicit selection, keyboard navigation and type-ahead.
 export function createWorkspacePicker(root, onChange) {
-  const trigger = root.querySelector('#workspace')
-  const value = root.querySelector('#workspace-value')
+  const trigger = root.querySelector('[aria-haspopup=listbox]')
+  const value = root.querySelector('[data-picker-value], #workspace-value')
   const list = root.querySelector('[role=listbox]')
   let workspaces = []
   let selected = 0
@@ -69,18 +69,20 @@ export function createWorkspacePicker(root, onChange) {
   root.addEventListener('focusout', event => {
     if (!root.contains(event.relatedTarget)) close()
   })
-  document.addEventListener('click', event => {
+  const outsideClick = event => {
     if (!root.contains(event.target)) close()
-  })
+  }
+  document.addEventListener('click', outsideClick)
 
   return {
     close,
-    setOptions(items) {
+    destroy() { document.removeEventListener('click', outsideClick) },
+    setOptions(items, selectedId) {
       close()
       workspaces = items
-      selected = 0
+      selected = Math.max(0, items.findIndex(item => item.id === selectedId))
       trigger.disabled = !items.length
-      value.textContent = items[0]?.name ?? 'No workspaces available'
+      value.textContent = items[selected]?.name ?? 'No options available'
       list.replaceChildren(...items.map((workspace, index) => {
         const option = document.createElement('button')
         option.type = 'button'

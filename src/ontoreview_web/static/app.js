@@ -1,15 +1,38 @@
 import {createWorkspacePicker} from './workspace-picker.js'
+import {createReviews, views} from './reviews.js'
 
 const element = id => document.getElementById(id)
 let currentWorkspace = ''
 let maxBytes = 0
 let loadGeneration = 0
 let historyTimer
+let jobs = []
+let serviceConfig = {}
+const reviews = createReviews({root: element('review-view'), api, workspace: () => currentWorkspace,
+  feedback, runAnalysis, config: () => serviceConfig})
 const workspacePicker = createWorkspacePicker(document.querySelector('.workspace-picker'), workspace => {
   currentWorkspace = workspace.id
+  jobs = []
+  reviews.reset()
+  element('jobs').replaceChildren()
+  element('empty').hidden = false
+  element('empty').textContent = 'Loading this workspace…'
+  element('result-placeholder').replaceChildren()
   feedback('')
+  renderReview()
   loadHistory()
 })
+
+function route() { return location.hash.slice(1).split('/') }
+function renderReview() { const [view, id] = route(); reviews.render(view, jobs, id).catch(error => feedback(error.message)) }
+async function runAnalysis(body) {
+  const job = await api(`/api/workspaces/${currentWorkspace}/analyses`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+  })
+  feedback('Analysis queued. The result will appear here when it is ready.')
+  location.hash = `${body.profile === 'rules' ? 'issues' : body.profile}/${job.id}`
+  await loadHistory()
+}
 
 function feedback(message) { element('feedback').textContent = message }
 async function api(path, options = {}) {
@@ -34,22 +57,29 @@ async function loadHistory() {
   try {
     const data = await api(`/api/workspaces/${workspace}/jobs`)
     if (generation !== loadGeneration) return
+    const changed = JSON.stringify(jobs) !== JSON.stringify(data.jobs)
+    jobs = data.jobs
     element('jobs').replaceChildren()
     element('empty').hidden = data.jobs.length !== 0
     for (const job of data.jobs) {
       const row = document.createElement('tr')
-      cell(row, job.original_name)
+      cell(row, job.profile === 'rules' ? job.original_name : job.profile === 'compare' ? 'Version comparison' : 'Reference alignment')
       cell(row, job.state).className = 'status'
       cell(row, new Date(job.created_at).toLocaleString())
-      cell(row, job.summary ? String(job.summary.raw_findings ?? '') : '')
+      cell(row, job.summary ? job.profile === 'compare' ? `${job.summary.added} added, ${job.summary.removed} removed, ${job.summary.modified} modified` :
+        job.profile === 'interoperability' ? `${job.summary.n_aligned_entities} aligned entities` : String(job.summary.raw_findings ?? '') : '')
       const links = cell(row, '')
       for (const kind of job.state === 'completed' ? ['input', 'result'] : job.source_sha256 ? ['input'] : []) {
         const link = document.createElement('a')
         link.href = `/api/workspaces/${workspace}/jobs/${job.id}/download/${kind}`
-        link.textContent = kind === 'input' ? 'Ontology' : 'JSON result'
+        link.textContent = kind === 'input' ? job.profile === 'rules' ? 'Ontology' : 'Input snapshot' : 'JSON result'
         links.append(link)
       }
       const actions = cell(row, '')
+      const reviewLink = document.createElement('a')
+      reviewLink.href = `#${job.profile === 'rules' ? 'issues' : job.profile}/${job.id}`
+      reviewLink.textContent = job.state === 'completed' ? 'Open report' : 'View run'
+      actions.append(reviewLink)
       if (!['running', 'uploading'].includes(job.state)) {
         const button = document.createElement('button')
         button.className = 'or-button'
@@ -66,6 +96,19 @@ async function loadHistory() {
       }
       element('jobs').append(row)
     }
+    const latest = jobs.find(job => job.profile === 'rules' && job.state === 'completed')
+    if (latest) {
+      element('result-placeholder').replaceChildren()
+      const title = document.createElement('h2')
+      title.className = 'or-h2'
+      title.textContent = latest.original_name
+      const link = document.createElement('a')
+      link.href = `#issues/${latest.id}`
+      link.className = 'or-button primary'
+      link.textContent = 'Review quality issues'
+      element('result-placeholder').append(title, link)
+    }
+    if (changed) renderReview()
     if (data.jobs.some(job => ['uploading', 'queued', 'running', 'deleting'].includes(job.state))) {
       historyTimer = setTimeout(loadHistory, 3000)
     }
@@ -81,18 +124,19 @@ element('upload-form').onsubmit = async event => {
   element('upload-button').disabled = true
   feedback('Uploading ontology')
   try {
-    await api(`/api/workspaces/${currentWorkspace}/jobs?filename=${encodeURIComponent(file.name)}`, {
+    const job = await api(`/api/workspaces/${currentWorkspace}/jobs?filename=${encodeURIComponent(file.name)}`, {
       method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: file
     })
     feedback('Ontology stored. Assessment queued.')
     element('upload-form').reset()
-    location.hash = 'history'
+    location.hash = `issues/${job.id}`
     await loadHistory()
   } catch (error) { feedback(error.message) }
   finally { element('upload-button').disabled = false }
 }
 async function start() {
   const config = await api('/api/config')
+  serviceConfig = config
   element('environment').textContent = config.environment
   maxBytes = config.max_upload_bytes
   element('upload-limit').textContent = `Maximum file size: ${Math.round(maxBytes / 1024 / 1024)} MiB`
@@ -104,6 +148,7 @@ async function start() {
       link.setAttribute('role', 'link')
     }
   }
+  renderReview()
   const response = await fetch('/api/me')
   if (response.status === 401) return
   if (!response.ok) throw new Error('Your workspace could not be loaded')
@@ -123,17 +168,22 @@ async function start() {
   await loadHistory()
 }
 function showView() {
-  const history = location.hash === '#history'
-  element('build-view').hidden = history
-  element('history-panel').hidden = !history
-  element('upload-button').hidden = history
-  element('page-title').textContent = history ? 'Run history' : 'New build'
-  element('page-subtitle').textContent = history ? 'Previous assessments and their results.' : 'Pick an ontology, choose what to produce, run.'
-  for (const [id, active] of [['nav-build', !history], ['nav-history', history]]) {
-    element(id).classList.toggle('or-active', active)
-    if (active) element(id).setAttribute('aria-current', 'page')
-    else element(id).removeAttribute('aria-current')
+  const page = route()[0]
+  const view = page === 'history' || views[page] ? page : 'build'
+  element('build-view').hidden = view !== 'build'
+  element('history-panel').hidden = view !== 'history'
+  element('review-view').hidden = !views[view]
+  element('upload-button').hidden = view !== 'build'
+  const titles = views[view] || (view === 'history' ? ['Run history', 'Previous assessments and their results.'] : ['New build', 'Pick an ontology, choose what to produce, run.'])
+  element('page-title').textContent = titles[0]
+  element('page-subtitle').textContent = titles[1]
+  for (const link of document.querySelectorAll('nav .or-nav')) {
+    const active = link.id === `nav-${view}`
+    link.classList.toggle('or-active', active)
+    if (active) link.setAttribute('aria-current', 'page')
+    else link.removeAttribute('aria-current')
   }
+  renderReview()
   closeMenu()
 }
 function closeMenu() {

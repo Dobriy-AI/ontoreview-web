@@ -5,6 +5,7 @@ import tempfile
 from contextlib import asynccontextmanager
 from datetime import datetime
 from hashlib import sha256
+from importlib.metadata import version
 from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -19,9 +20,10 @@ from joserfc.errors import JoseError
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
-from .database import Database, QueueFull
+from .database import Database, QueueFull, engine_revision
 from .identity import IdentityUnavailable, KeycloakOrganisations
 from .presentation import brand_asset, navigation_icon, upstream_presentation
+from .reviews import register_reviews
 from .settings import Settings
 from .storage import ObjectStorage
 
@@ -213,6 +215,8 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
             "environment": settings.environment,
             "login_configured": settings.login_configured,
             "max_upload_bytes": settings.max_upload_bytes,
+            "engine_version": version("ontoreview"),
+            "engine_revision": engine_revision(),
         }
 
     @app.get("/api/me")
@@ -337,6 +341,8 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
             raise HTTPException(
                 503, "Deletion is pending. Retry to finish removing the files."
             ) from None
+
+    register_reviews(app, db, objects, settings, workspace_access, current_user, public_job)
 
     assets = Path(__file__).with_name("static")
     app.mount("/assets", StaticFiles(directory=assets), name="assets")

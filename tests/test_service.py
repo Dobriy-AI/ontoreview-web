@@ -1,5 +1,6 @@
 """Service behaviour against real PostgreSQL, with external identity/storage doubles."""
 
+import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
@@ -39,6 +40,12 @@ class MemoryObjects:
         if self.fail_delete:
             raise TimeoutError()
         self.data.pop(key, None)
+
+    def read(self, key, limit):
+        data = self.data[key]
+        if len(data) > limit:
+            raise ValueError("Object exceeds limit")
+        return data
 
     def download_url(self, key):
         return "https://storage.example/signed-download"
@@ -157,6 +164,13 @@ def test_other_user_cannot_read_download_delete_or_upload(service):
     base = f"/api/workspaces/{workspace}/jobs"
     assert client.get(base).status_code == 404
     assert client.get(base + "/" + job).status_code == 404
+    assert client.get(base + "/" + job + "/result").status_code == 404
+    assert (
+        client.post(
+            f"/api/workspaces/{workspace}/analyses", json={"profile": "rules", "source_job_id": job}
+        ).status_code
+        == 404
+    )
     assert (
         client.get(base + "/" + job + "/download/input", follow_redirects=False).status_code == 404
     )
@@ -358,3 +372,109 @@ def test_oidc_callback_verifies_signed_identity_and_pkce(service, origin, fault)
         other = NET if origin == ORG else ORG
         client.cookies.set(COOKIE, raw, domain=urlsplit(other).hostname)
         assert client.get(other + "/api/me").status_code == 401
+
+
+def completed(client, db, objects, workspace, data=DATA):
+    response = upload(client, workspace, data=data)
+    assert response.status_code == 201
+    job = db.claim()
+    key = job["source_key"] + ".result.json"
+    objects.data[key] = json.dumps({"schema": "ontoreview.evaluation/1", "issues": []}).encode()
+    assert db.complete(job["id"], job["lease_token"], key, {})
+    return response.json()["id"]
+
+
+def test_saved_results_and_analyses_enforce_workspace_access_and_quotas(service):
+    client, db, objects, memberships, _ = service
+    sign_in(client, db)
+    workspace = personal(client)
+    first = completed(client, db, objects, workspace)
+    second = completed(client, db, objects, workspace)
+    base = f"/api/workspaces/{workspace}"
+    result = client.get(f"{base}/jobs/{first}/result")
+    assert result.status_code == 200
+    assert result.json()["issues"] == []
+    assert result.headers["cache-control"] == "no-store"
+    assert (
+        client.post(
+            base + "/analyses", json={"profile": "compare", "source_job_id": first}
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            base + "/analyses",
+            json={"profile": "compare", "source_job_id": first, "reference_job_id": first},
+        ).status_code
+        == 422
+    )
+    response = client.post(
+        base + "/analyses",
+        json={"profile": "compare", "source_job_id": first, "reference_job_id": second},
+    )
+    assert response.status_code == 201
+    pair = response.json()
+    assert pair["profile"] == "compare" and pair["state"] == "queued"
+    assert (
+        client.post(
+            base + "/analyses", json={"profile": "rules", "source_job_id": first}
+        ).status_code
+        == 429
+    )
+    # Pair inputs are independent snapshots. Deleting the original leaves the new job usable.
+    pair_row = db.job(workspace, pair["id"])
+    bundle = json.loads(objects.data[pair_row["source_key"]])
+    assert [item["job_id"] for item in bundle["files"]] == [first, second]
+    assert client.delete(f"{base}/jobs/{first}").status_code == 204
+    assert pair_row["source_key"] in objects.data
+    sign_in(client, db, "bob")
+    bob = personal(client)
+    assert (
+        client.post(
+            f"/api/workspaces/{bob}/analyses",
+            json={"profile": "compare", "source_job_id": second, "reference_job_id": pair["id"]},
+        ).status_code
+        == 404
+    )
+    assert client.get(f"{base}/jobs/{second}/result").status_code == 404
+
+
+def test_rerun_uses_saved_bytes_and_bundled_terms_are_searchable(service):
+    client, db, objects, _, _ = service
+    assert client.get("/api/terms?q=Person").status_code == 401
+    sign_in(client, db)
+    workspace = personal(client)
+    first = completed(client, db, objects, workspace)
+    response = client.post(
+        f"/api/workspaces/{workspace}/analyses", json={"profile": "rules", "source_job_id": first}
+    )
+    assert response.status_code == 201
+    job = db.job(workspace, response.json()["id"])
+    assert objects.data[job["source_key"]] == DATA
+    result = client.get("/api/terms?q=Person")
+    assert result.status_code == 200
+    assert result.json()["total"] > 0
+    assert all(
+        "person" in (row["iri"] + " ".join(row["labels"])).lower() for row in result.json()["terms"]
+    )
+    assert client.get("/api/terms?q=%25").json()["total"] == 0
+
+
+def test_result_membership_revocation_and_storage_errors_do_not_leak(service):
+    client, db, objects, memberships, _ = service
+    shared = {"id": str(uuid4()), "name": "Research group"}
+    memberships.users = {"alice": [shared], "bob": [shared]}
+    sign_in(client, db)
+    workspace = client.get("/api/me").json()["workspaces"][1]["id"]
+    ident = completed(client, db, objects, workspace)
+    path = f"/api/workspaces/{workspace}/jobs/{ident}/result"
+    sign_in(client, db, "bob")
+    assert client.get(path).status_code == 200
+    memberships.users["bob"] = []
+    assert client.get(path).status_code == 404
+    sign_in(client, db)
+    row = db.job(workspace, ident)
+    objects.data[row["result_key"]] = b"private storage contents, invalid json"
+    response = client.get(path)
+    assert response.status_code == 503
+    assert "private storage contents" not in response.text

@@ -25,6 +25,10 @@ def test_upstream_result_contract_and_findings():
     assert result["report"]["findings"]
     assert any(finding["rule"] == "OB010" for finding in result["report"]["findings"])
     assert result["summary"]["raw_findings"] > 0
+    assert {term["iri"] for term in result["web"]["terms"]} == {
+        "https://example.org/ontology/Document",
+        "https://example.org/ontology/Report",
+    }
     assert str(FIXTURE.parent.resolve()) not in json.dumps(result)
     assert FIXTURE.read_bytes() == original
 
