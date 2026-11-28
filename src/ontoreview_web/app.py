@@ -1,0 +1,363 @@
+"""HTTP boundary. Parsing is deliberately absent from the web process."""
+
+import logging
+import tempfile
+from contextlib import asynccontextmanager
+from datetime import datetime
+from hashlib import sha256
+from pathlib import Path
+from urllib.parse import urlsplit
+from uuid import UUID
+
+import httpx
+from authlib.integrations.base_client.errors import OAuthError
+from authlib.integrations.starlette_client import OAuth
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from joserfc.errors import JoseError
+from starlette.concurrency import run_in_threadpool
+from starlette.middleware.sessions import SessionMiddleware
+
+from .database import Database, QueueFull
+from .identity import IdentityUnavailable, KeycloakOrganisations
+from .presentation import brand_asset, navigation_icon, upstream_presentation
+from .settings import Settings
+from .storage import ObjectStorage
+
+log = logging.getLogger(__name__)
+COOKIE = "ontoweb_session"
+
+
+def public_job(row):
+    fields = (
+        "id",
+        "workspace_id",
+        "state",
+        "original_name",
+        "source_sha256",
+        "source_bytes",
+        "engine_revision",
+        "profile",
+        "summary",
+        "error_code",
+        "created_at",
+        "started_at",
+        "finished_at",
+    )
+    return {key: row[key] for key in fields}
+
+
+def create_app(settings=None, *, database=None, storage=None, organisations=None):
+    settings = settings or Settings()
+    db = database or Database(settings.database_url.get_secret_value())
+    objects = storage or (ObjectStorage(settings) if settings.s3_endpoint else None)
+    identity = organisations or KeycloakOrganisations(settings)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        db.open()
+        settings.scratch_dir.mkdir(parents=True, exist_ok=True)
+        yield
+        identity.close()
+        db.close()
+
+    app = FastAPI(title="OntoReview Web", lifespan=lifespan)
+    app.state.database = db
+    app.state.storage = objects
+    app.state.organisations = identity
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=settings.session_secret.get_secret_value(),
+        session_cookie="ontoweb_oauth",
+        max_age=600,
+        same_site="lax",
+        https_only=settings.secure_cookies,
+    )
+    oauth = OAuth()
+    if settings.login_configured:
+        oauth.register(
+            "keycloak",
+            client_id=settings.oidc_client_id,
+            client_secret=settings.oidc_client_secret.get_secret_value(),
+            server_metadata_url=settings.issuer + "/.well-known/openid-configuration",
+            client_kwargs={"scope": "openid profile email", "code_challenge_method": "S256"},
+        )
+    app.state.oauth = oauth
+    origins = {urlsplit(value).netloc: value for value in settings.public_origins}
+
+    @app.middleware("http")
+    async def origin_boundary(request, call_next):
+        host = request.headers.get("host", "").lower()
+        origin = origins.get(host)
+        if origin is None:
+            return JSONResponse({"detail": "Unknown service host"}, status_code=400)
+        request.state.origin = origin
+        # Both domains are allowed, but cross-origin writes are not. No broad CORS policy.
+        if (
+            request.method not in {"GET", "HEAD", "OPTIONS"}
+            and request.headers.get("origin") != origin
+        ):
+            return JSONResponse(
+                {"detail": "Request origin does not match this session"}, status_code=403
+            )
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        )
+        return response
+
+    def current_user(request):
+        user = db.session(request.cookies.get(COOKIE), request.state.origin)
+        if not user:
+            raise HTTPException(401, "Sign in to continue")
+        return user
+
+    def workspace_access(request, ident):
+        user = current_user(request)
+        workspace = db.get_workspace(ident)
+        if not workspace or workspace["issuer"] != user["issuer"]:
+            raise HTTPException(404, "Workspace not found")
+        if workspace["kind"] == "personal":
+            allowed = workspace["subject"] == user["subject"]
+        else:
+            allowed = any(
+                item["id"] == workspace["organisation_id"]
+                for item in identity.for_user(user["subject"])
+            )
+        if not allowed:
+            raise HTTPException(404, "Workspace not found")
+        return user, workspace
+
+    @app.exception_handler(IdentityUnavailable)
+    async def identity_error(request, error):
+        return JSONResponse(
+            {"detail": "Organisation access is temporarily unavailable"}, status_code=503
+        )
+
+    @app.get("/health/live")
+    def live():
+        return {"status": "ok"}
+
+    @app.get("/health/ready")
+    def ready():
+        try:
+            with db.pool.connection() as c:
+                c.execute("SELECT 1 FROM schema_migrations LIMIT 1")
+        except Exception:
+            raise HTTPException(503, "Database is not ready") from None
+        return {"status": "ok"}
+
+    @app.get("/auth/login")
+    async def login(request: Request):
+        if not settings.login_configured:
+            raise HTTPException(503, "Account connection is not configured yet")
+        return await oauth.keycloak.authorize_redirect(
+            request, request.state.origin + "/auth/callback"
+        )
+
+    @app.get("/auth/callback")
+    async def callback(request: Request):
+        if not settings.login_configured:
+            raise HTTPException(503, "Account connection is not configured yet")
+        try:
+            token = await oauth.keycloak.authorize_access_token(request)
+            profile = token["userinfo"]
+            if profile["iss"] != settings.issuer or not profile.get("sub"):
+                raise ValueError("Unexpected issuer or subject")
+            if profile.get("email_verified") is not True:
+                raise HTTPException(403, "Verify your account email before uploading ontologies")
+            old_token = request.cookies.get(COOKIE)
+            if old_token:
+                await run_in_threadpool(db.delete_session, old_token)
+            value = await run_in_threadpool(
+                db.create_session,
+                profile["iss"],
+                profile["sub"],
+                str(profile.get("name") or profile.get("preferred_username") or "Account"),
+                profile.get("email"),
+                request.state.origin,
+                settings.session_seconds,
+            )
+        except (OAuthError, JoseError, httpx.HTTPError, KeyError, ValueError):
+            raise HTTPException(401, "Sign-in could not be verified. Please start again.") from None
+        request.session.clear()
+        response = RedirectResponse("/", status_code=303)
+        response.set_cookie(
+            COOKIE,
+            value,
+            httponly=True,
+            secure=settings.secure_cookies,
+            samesite="lax",
+            max_age=settings.session_seconds,
+            path="/",
+        )
+        return response
+
+    @app.post("/auth/logout")
+    def logout(request: Request):
+        db.delete_session(request.cookies.get(COOKIE, ""))
+        request.session.clear()
+        response = RedirectResponse("/", status_code=303)
+        response.delete_cookie(
+            COOKIE, path="/", secure=settings.secure_cookies, httponly=True, samesite="lax"
+        )
+        return response
+
+    @app.get("/api/config")
+    def config():
+        return {
+            "environment": settings.environment,
+            "login_configured": settings.login_configured,
+            "max_upload_bytes": settings.max_upload_bytes,
+        }
+
+    @app.get("/api/me")
+    def me(request: Request):
+        user = current_user(request)
+        personal = db.workspace(user["issuer"], subject=user["subject"])
+        workspaces = [personal]
+        if identity.configured:
+            workspaces.extend(
+                db.workspace(user["issuer"], organisation=item["id"], name=item["name"])
+                for item in identity.for_user(user["subject"])
+            )
+        return {
+            "user": {"name": user["name"], "email": user["email"]},
+            "workspaces": workspaces,
+            "organisations_configured": identity.configured,
+        }
+
+    @app.get("/api/workspaces/{workspace_id}/jobs")
+    def history(
+        request: Request,
+        workspace_id: UUID,
+        limit: int = Query(50, ge=1, le=100),
+        before: datetime | None = None,
+    ):
+        workspace_access(request, workspace_id)
+        return {"jobs": [public_job(row) for row in db.history(workspace_id, limit, before)]}
+
+    @app.post("/api/workspaces/{workspace_id}/jobs", status_code=201)
+    async def upload(
+        request: Request, workspace_id: UUID, filename: str = Query(min_length=1, max_length=200)
+    ):
+        user, _workspace = await run_in_threadpool(workspace_access, request, workspace_id)
+        if objects is None:
+            raise HTTPException(503, "File storage is not configured")
+        if (
+            Path(filename).name != filename
+            or "\\" in filename
+            or any(ord(c) < 32 for c in filename)
+        ):
+            raise HTTPException(400, "Choose a simple filename")
+        if Path(filename).suffix.lower() not in {".ttl", ".rdf", ".owl"}:
+            raise HTTPException(415, "Upload Turtle (.ttl) or RDF/XML (.rdf or .owl)")
+        try:
+            job = await run_in_threadpool(
+                db.new_job,
+                workspace_id,
+                user["subject"],
+                filename,
+                settings.max_active_per_workspace,
+            )
+        except QueueFull:
+            raise HTTPException(
+                429, "An assessment is already active or this workspace is at its limit"
+            ) from None
+        size, digest = 0, sha256()
+        try:
+            # File stays on the configured scratch volume and is removed on every exit.
+            with tempfile.TemporaryFile(dir=settings.scratch_dir) as file:
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > settings.max_upload_bytes:
+                        raise HTTPException(413, "Ontology exceeds the upload limit")
+                    digest.update(chunk)
+                    await run_in_threadpool(file.write, chunk)
+                if size == 0:
+                    raise HTTPException(400, "The uploaded file is empty")
+                file.seek(0)
+                await run_in_threadpool(objects.put, job["source_key"], file)
+            row = await run_in_threadpool(db.enqueue, job["id"], size, digest.hexdigest())
+            if row is None:
+                raise RuntimeError("Upload no longer accepts completion")
+            return public_job(row)
+        except Exception as error:
+            # A timeout may follow a successful remote write. Always try cleanup.
+            try:
+                await run_in_threadpool(objects.delete, job["source_key"])
+            except Exception:
+                log.error("Upload cleanup pending for job %s", job["id"])
+            await run_in_threadpool(db.upload_failed, job["id"])
+            if isinstance(error, HTTPException):
+                raise
+            raise HTTPException(503, "Upload could not be stored. Please retry.") from None
+
+    @app.get("/api/workspaces/{workspace_id}/jobs/{job_id}")
+    def job(request: Request, workspace_id: UUID, job_id: UUID):
+        workspace_access(request, workspace_id)
+        row = db.job(workspace_id, job_id)
+        if not row:
+            raise HTTPException(404, "Assessment not found")
+        return public_job(row)
+
+    @app.get("/api/workspaces/{workspace_id}/jobs/{job_id}/download/{kind}")
+    def download(request: Request, workspace_id: UUID, job_id: UUID, kind: str):
+        workspace_access(request, workspace_id)
+        row = db.job(workspace_id, job_id)
+        key = row and {"input": row["source_key"], "result": row["result_key"]}.get(kind)
+        if not key:
+            raise HTTPException(404, "File not found")
+        if objects is None:
+            raise HTTPException(503, "File storage is not configured")
+        return RedirectResponse(objects.download_url(key), status_code=303)
+
+    @app.delete("/api/workspaces/{workspace_id}/jobs/{job_id}", status_code=204)
+    def delete(request: Request, workspace_id: UUID, job_id: UUID):
+        workspace_access(request, workspace_id)
+        row = db.begin_delete(workspace_id, job_id)
+        if not row:
+            raise HTTPException(409, "Assessment is unavailable or still running")
+        if objects is None:
+            raise HTTPException(503, "File storage is not configured")
+        try:
+            for key in (row["source_key"], row["result_key"]):
+                if key:
+                    objects.delete(key)
+            db.finish_delete(job_id)
+        except Exception:
+            raise HTTPException(
+                503, "Deletion is pending. Retry to finish removing the files."
+            ) from None
+
+    assets = Path(__file__).with_name("static")
+    app.mount("/assets", StaticFiles(directory=assets), name="assets")
+
+    @app.get("/presentation/ontoreview.css", include_in_schema=False)
+    def upstream_css():
+        return Response(upstream_presentation()["CSS"], media_type="text/css")
+
+    @app.get("/presentation/logo.svg", include_in_schema=False)
+    def upstream_logo():
+        return Response(brand_asset("logo-dark.svg"), media_type="image/svg+xml")
+
+    @app.get("/presentation/favicon.svg", include_in_schema=False)
+    def upstream_favicon():
+        return Response(brand_asset("favicon.svg"), media_type="image/svg+xml")
+
+    @app.get("/presentation/icons/{name}.svg", include_in_schema=False)
+    def upstream_icon(name: str):
+        icon = navigation_icon(name)
+        if icon is None:
+            raise HTTPException(404, "Icon not found")
+        return Response(icon, media_type="image/svg+xml")
+
+    @app.get("/", include_in_schema=False)
+    def index():
+        return FileResponse(assets / "index.html")
+
+    return app

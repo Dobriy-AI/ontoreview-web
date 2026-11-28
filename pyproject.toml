@@ -10,14 +10,28 @@ readme = "README.md"
 requires-python = ">=3.12,<3.14"
 license = "MIT"
 dependencies = [
+  "authlib>=1.9.10,<2",
+  "boto3>=1.35,<2",
+  "fastapi>=0.115,<1",
+  "httpx>=0.28,<1",
+  "itsdangerous>=2.2,<3",
+  "joserfc>=1,<2",
   "ontoreview @ git+https://github.com/sensein/ontoreview.git@840bc1c91d24a1c1940f4e8a944f695917d08bb2",
+  "psycopg[binary,pool]>=3.2,<4",
+  "pydantic-settings>=2.7,<3",
+  "uvicorn>=0.30,<1",
 ]
 
 [project.scripts]
 ontoreview-web-check = "ontoreview_web.engine:main"
+ontoreview-web = "ontoreview_web.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8,<10", "pytest-socket>=0.7,<1"]
+dev = [
+    "pytest>=8,<10",
+    "pytest-socket>=0.7,<1",
+    "ruff>=0.14,<1",
+]
 
 [tool.hatch.metadata]
 allow-direct-references = true
@@ -27,4 +41,12 @@ packages = ["src/ontoreview_web"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--disable-socket"
+addopts = "--disable-socket --allow-unix-socket"
+markers = ["integration: requires a disposable PostgreSQL database"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP"]

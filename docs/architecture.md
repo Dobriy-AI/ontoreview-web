@@ -1,52 +1,72 @@
-# Hosted service architecture
+# Service architecture
 
-## Access and interface
+## Identity and workspace access
 
-Registration is open to anyone. Assessment requires a signed-in account. Reuse the existing Keycloak registration and sign-in presentation, with no second password database. Use OpenID Connect authorization code flow with PKCE, state and nonce validation, and a server-managed session. The hosting plan must verify that the chosen realm permits public registration and email delivery before launch.
+Keycloak is the authority for accounts, organisations and membership. Registration uses the existing account flow. The application never stores passwords or a second membership table.
 
-Use the shared application style package and existing organisation-switcher conventions. Keep private package source out of this public repository. Supply any private build dependency through an authorized build credential and pin its version.
+Sign-in uses OpenID Connect authorization code flow with PKCE, state and nonce validation. The callback validates the signed identity, issuer, audience, expiry and verified email. PostgreSQL stores an expiring opaque session by its SHA-256 hash. Identity-provider tokens are not retained in the session.
 
-| Position | Behaviour |
-| --- | --- |
-| Top left, below the product header | Current organisation, switching, creation and authorised management |
-| Main sidebar | Assessments and subsequent review/documentation workflows |
-| Bottom left | Environment, then account control immediately underneath |
-| Account control | Sign in when signed out, identity and account actions when signed in |
+A personal workspace is created on first use, keyed by issuer and subject. Organisation workspaces reference native Keycloak organisation IDs. Membership is fetched again for every organisation-scoped operation. A provider outage denies access rather than trusting stale membership. Current organisation members share assessment access. Owner and administrator operations are not implemented yet.
 
-The product header uses **Dobriy AI** with a lighter vertical separator and OntoReview at the same size. Retain keyboard operation, labelled controls and the shared compact-screen drawer behaviour.
+Configure two dedicated clients:
 
-Nexus is the organisation and membership authority. Keycloak is the identity authority. Reuse a sanctioned server-to-server organisation integration instead of creating a conflicting membership database. The existing product bridge is product-specific, so OntoReview needs its own scoped integration credential and approved contract. Browser-supplied user IDs and organisation IDs never establish membership.
+1. A confidential OIDC client for browser login. Allow exact callback URLs, enable the authorization code flow and require PKCE S256. Verify registration and email delivery in the chosen realm.
+2. A server-side service client for native organisation membership lookup. Its credentials remain in the API process. Check permissions against the installed Keycloak version. Older releases require broader administration permissions than newer releases. Provisioning or upgrading Keycloak is a separate infrastructure operation.
 
-Proposed onboarding creates a personal workspace without asking for a company name. Shared organisations remain available through the top-left selector. Confirm the personal-workspace representation against the shared organisation API before implementing it. Proposed permissions are owner management, editor assessment and review, and read-only access where supported. Map these to the authoritative roles, rather than inventing role names in stored claims.
+The adapter uses `GET /admin/realms/{realm}/organizations/members/{member-id}/organizations`. It does not create organisations, invite members or grant roles. Those operations and their top-left management controls are the next identity increment.
 
-## Job flow
+## Preserve the original interface
+
+Retain OntoReview’s original branding, dark sidebar, typography, compact page headings and card styles. Only account login and organisation controls are new interface elements. No shared Dobriy AI theme is applied to the application.
+
+The presentation adapter reads literal CSS and navigation data from the pinned upstream package, without importing its stateful NiceGUI application. Brand assets come from the same package. The compatibility test fails if that presentation contract changes. Upstream screens still need their actions connected to workspace-owned service APIs, unavailable workflows are not presented as working.
+
+## Two domains, one service
+
+Both `https://ontoreview.net` and `https://ontoreview.org` serve the same application and data in the intended deployment. Neither redirects to the other. Register both exact `/auth/callback` URLs with Keycloak and list both origins in configuration.
+
+Cookies are host-only, HttpOnly and Secure on HTTPS. Each server-side session is bound to its origin. A session from one host cannot authenticate on the other. Keycloak SSO lets the second host establish its own session through the shared account flow. Signing out clears the current host's application session, not all other product sessions.
+
+The API rejects unknown hosts and requires same-origin requests for mutations. It does not enable cross-origin API access. Use a separate loopback-only configuration for local HTTP. In production, preserve the public Host header through ingress. Health probes must also supply an allowed Host header. The application does not trust arbitrary forwarded headers.
+
+## Storage ownership
+
+| Store | Contents | Authority |
+| --- | --- | --- |
+| Keycloak | Accounts, organisations, memberships | Identity and access |
+| Dedicated PostgreSQL | Hashed sessions, workspace references, jobs, hashes, engine revision, summary and object keys | Durable state |
+| Private S3 bucket | Original ontology files and eventual result artifacts | File bytes |
+| Temporary storage | Bounded upload buffering and future worker files | Execution only |
+
+S3 keys are assigned by the server as `workspaces/{workspace}/jobs/{job}/input.ext`. Browser-supplied names do not control object paths. Downloads require a fresh workspace access check, then redirect to a signed attachment URL valid for 60 seconds. Such a URL remains usable until it expires, even if membership is revoked in that interval.
+
+Upload buffering uses a temporary file that is closed and removed on exit. Accepted input bytes are hashed before the job is queued. A failed write attempts deletion, including when a timeout could conceal a completed remote write. PostgreSQL retains the job and object references if cleanup fails. Deletion first marks the job as deleting, removes its objects, then removes the row. A repeated DELETE retries interrupted deletion.
+
+The implementation does not yet run background object cleanup or automatically expire saved assessments. Retention, storage quotas, cleanup scheduling and backup restoration must be established before public rollout. The `recover` command expires sessions and marks interrupted uploads or expired worker leases as failed. It does not remove S3 objects.
+
+## Assessment execution
+
+The implemented upload path is:
 
 1. Validate the session and selected workspace membership.
-2. Store the bounded upload under a server-assigned ID and insert a durable job.
-3. A dispatcher claims the job and starts a disposable Kubernetes worker.
-4. The worker runs the pinned engine against only that job's input.
-5. The API authorizes access to the result and artifact manifest.
+2. Reserve an upload record transactionally, enforcing one active job per user and three per workspace by default.
+3. Stream at most 10 MiB of Turtle or RDF/XML into temporary storage, then store it privately in S3.
+4. Record its hash and size, then transition the job to queued.
 
-The API must not parse RDF or load models. PostgreSQL stores workspace ownership, job state, attempts, hashes and expiry. A transactional queue is sufficient initially. Workers receive neither account sessions nor membership credentials. Only the dispatcher receives the Kubernetes permissions needed to create and monitor jobs.
+The web process does not parse RDF or evaluate ontologies. Queue claims use PostgreSQL row locks with `SKIP LOCKED`. Completion requires the current unexpired lease. History and job state survive an API restart.
 
-Every ontology, job, repair and artifact belongs to a workspace. Access must use current authoritative membership. Organisation switching changes scope, and removal from an organisation revokes access to its results. A job ID or artifact filename alone never grants access. Deleting or renaming an organisation must follow the shared authority's lifecycle contract.
+The remaining dispatcher must claim a job, verify its input hash and engine revision, run one isolated Kubernetes Job, store the result and complete the lease. Workers must receive only their own input and output capability, without database, account, membership or general S3 credentials. Use short-lived storage capabilities or a trusted staging component. Keep Kubernetes job-creation permission in the dispatcher.
 
-Start with Turtle and RDF/XML. The initial repository adapter runs built-in rules only. Offline IRI and OntoCheck profiles follow after their dependencies and resource usage are tested. External services, reasoning and AI need separate profiles with explicit coverage and data destinations.
+Workers need a read-only image, restricted network access, bounded temporary storage, resource limits and deadlines. Clean their temporary volumes after execution. Verify actual filesystem and network confinement on the cluster. Add cancellation, stale output cleanup, global queue limits and submission rate limits before public use.
 
-## Existing Kubernetes platform
+The engine adapter explicitly runs built-in rules with imports, AI, external evaluators, telemetry and configuration discovery disabled. It rejects unexpected installed plugins. This is a configuration boundary, not an execution sandbox. Later profiles can add evaluators with explicit coverage and data destinations.
 
-Deploy through the established infrastructure workflow. Reuse Keycloak, ingress, certificate management and secret management. Keep application deployments separate from the dispatcher and short-lived worker Jobs. Environment-specific manifests and secrets belong in infrastructure, not in this public source repository.
+## Operations and configuration
 
-Workers need restricted network access, a read-only image, bounded temporary storage, CPU and memory limits, and deadlines. Validate actual network-policy enforcement. Choose artifact storage compatible with worker placement across nodes. A volume mounted on one node is not automatically shared cluster storage.
+Use the existing infrastructure workflow for Kubernetes, TLS, secrets and rollout. Application source does not contain environment-specific manifests. Keep the database and object store independently backed up, with a defined deletion policy.
 
-Proposed launch defaults are 10 MiB per ontology, one active job per user, a separate organisation quota, a five-minute baseline deadline and 24-hour artifact retention. These are trial values, not benchmarks or promises. Account and organisation records have a separate retention lifecycle. A registered account does not imply unlimited artifact storage.
+Configuration uses `ONTOWEB_` environment variables or an explicitly supplied private env file. [.env.example](../.env.example) lists the supported settings. Keep the session signing secret stable across API replicas. Apply migrations with a migration-capable database role, then run the API with only the table permissions it needs.
 
-## Implementation order and acceptance
+`/health/live` checks the process. `/health/ready` checks the database migration table. Readiness does not currently certify S3 or Keycloak connectivity. Check actual login and upload, read and delete operations as deployment acceptance checks.
 
-1. Register a dedicated identity client, add login/logout and integrate organisation selection. Test failed callbacks, role changes and cross-organisation access.
-2. Add durable jobs, private artifact storage and the dispatcher. Verify ownership on every read and write route.
-3. Run assessment in isolated workers with cancellation, expiry, restart recovery and bounded resources. Test actual filesystem and network confinement on the target cluster.
-4. Add findings and download views, then repairs and documentation. Preserve originals and verify source hashes before applying changes.
-5. Validate representative ontology workloads and stage the release before public rollout.
-
-Identity integration follows [Keycloak's OpenID Connect endpoints](https://www.keycloak.org/securing-apps/oidc-layers). This document specifies the intended service. It does not indicate that identity integration or deployment has been completed.
+The current local integration covers the browser shell, identity protocol, live membership authorization, persistence and storage adapters. Production client registration, organisation management, worker execution, deployment and operational cleanup remain separate work.
