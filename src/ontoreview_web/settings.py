@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     scratch_dir: Path = Path(".runtime/scratch")
     max_upload_bytes: int = 10 * 1024 * 1024
     max_active_per_workspace: int = 3
+    max_queued_jobs: int = 100
+    worker_namespace: str = "ontoreview"
+    worker_image: str = ""
+    image_pull_secret: str = ""
+    worker_seconds: int = 300
 
     @field_validator("public_origins")
     @classmethod

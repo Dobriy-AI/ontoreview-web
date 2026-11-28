@@ -263,6 +263,7 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
                 user["subject"],
                 filename,
                 settings.max_active_per_workspace,
+                settings.max_queued_jobs,
             )
         except QueueFull:
             raise HTTPException(
@@ -309,7 +310,10 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
     def download(request: Request, workspace_id: UUID, job_id: UUID, kind: str):
         workspace_access(request, workspace_id)
         row = db.job(workspace_id, job_id)
-        key = row and {"input": row["source_key"], "result": row["result_key"]}.get(kind)
+        key = row and {
+            "input": row["source_key"],
+            "result": row["result_key"] if row["state"] == "completed" else None,
+        }.get(kind)
         if not key:
             raise HTTPException(404, "File not found")
         if objects is None:

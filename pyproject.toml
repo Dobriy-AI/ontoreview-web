@@ -16,6 +16,7 @@ dependencies = [
   "httpx>=0.28,<1",
   "itsdangerous>=2.2,<3",
   "joserfc>=1,<2",
+  "kubernetes>=30,<36",
   "ontoreview @ git+https://github.com/sensein/ontoreview.git@840bc1c91d24a1c1940f4e8a944f695917d08bb2",
   "psycopg[binary,pool]>=3.2,<4",
   "pydantic-settings>=2.7,<3",

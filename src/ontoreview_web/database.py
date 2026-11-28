@@ -87,11 +87,19 @@ class Database:
         with self.pool.connection() as c:
             return c.execute("SELECT * FROM workspaces WHERE id=%s", (ident,)).fetchone()
 
-    def new_job(self, workspace, subject, filename, workspace_limit):
+    def new_job(self, workspace, subject, filename, workspace_limit, queue_limit=100):
         ident = uuid4()
         key = f"workspaces/{workspace}/jobs/{ident}/input{Path(filename).suffix.lower()}"
         with self.pool.connection() as c:
             # Serialise quota checks across all API replicas.
+            c.execute("SELECT pg_advisory_xact_lock(711382931)")
+            if (
+                c.execute(
+                    "SELECT count(*) AS n FROM jobs WHERE state IN ('uploading','queued','running')"
+                ).fetchone()["n"]
+                >= queue_limit
+            ):
+                raise QueueFull()
             c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (str(workspace),))
             c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,1))", (subject,))
             count = c.execute(
@@ -153,6 +161,16 @@ class Database:
                 c.execute(
                     "UPDATE jobs SET state='completed',result_key=%s,summary=%s,finished_at=now(),lease_until=NULL WHERE id=%s AND state='running' AND lease_token=%s AND lease_until>now() RETURNING id",
                     (result_key, Jsonb(summary), ident, lease),
+                ).fetchone()
+                is not None
+            )
+
+    def record_result_key(self, ident, lease, key):
+        with self.pool.connection() as c:
+            return (
+                c.execute(
+                    "UPDATE jobs SET result_key=%s WHERE id=%s AND state='running' AND lease_token=%s AND lease_until>now() RETURNING id",
+                    (key, ident, lease),
                 ).fetchone()
                 is not None
             )
