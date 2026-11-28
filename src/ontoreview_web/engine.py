@@ -9,9 +9,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from dataclasses import asdict
 from datetime import UTC, datetime
+from hashlib import sha256
 from importlib.metadata import entry_points
 from pathlib import Path
+
+from .contracts import SCHEMAS, unpack_inputs
 
 RESULT_SCHEMA = "ontoreview.evaluation/1"
 INPUT_FORMATS = {".ttl": "turtle", ".rdf": "xml", ".owl": "xml"}
@@ -76,6 +80,61 @@ def assess(source: Path) -> dict:
         raise RuntimeError("Unsupported upstream result schema")
     # Retain the upstream hash without exposing this local source path.
     result["source"]["location"] = source.name
+    result["web"] = {
+        "schema": "ontoreview.web.terms/1",
+        "terms": [
+            {
+                "iri": t.iri,
+                "label": t.label,
+                "kind": t.kind,
+                "definition": t.definition,
+                "deprecated": t.deprecated,
+            }
+            for t in ontology.terms.values()
+        ],
+    }
+    return result
+
+
+def analyse_pair(source: Path, profile: str) -> dict:
+    """Run the upstream comparison or local-reference CDI engine inside a worker."""
+    os.environ["DO_NOT_TRACK"] = "1"
+    os.environ["ONTOREVIEW_TELEMETRY"] = "off"
+    if profile not in {"compare", "interoperability"}:
+        raise ValueError("Unsupported pair analysis")
+    paths, inputs = unpack_inputs(source)
+    result = {
+        "schema": SCHEMAS[profile],
+        "inputs": inputs,
+        "source": {"sha256": sha256(source.read_bytes()).hexdigest()},
+        "finished_at": datetime.now(UTC).isoformat(),
+    }
+    if profile == "compare":
+        from ontoreview.config import Config
+        from ontoreview.diff import compare
+        from ontoreview.loader import load_ontology
+
+        loaded = [load_ontology(p, fmt=INPUT_FORMATS[p.suffix], load_imports=False) for p in paths]
+        changes = compare(*loaded, config=Config(reason=False, plugins=[])).to_dict()
+        result.update(changes=changes, summary=changes["summary"])
+    else:
+        from ontoreview.quality_checks.cdi.core import LocalFileSource, evaluate, load_ontology
+
+        ontology = load_ontology(paths[0], namespace="auto")
+        score, entities, references, matches = evaluate(
+            ontology,
+            [LocalFileSource(paths[1])],
+            backend=None,
+            verbose=False,
+        )
+        # A missing generality model must never be presented as a full CDI/SI score.
+        result.update(
+            summary=score.to_dict(),
+            entities=entities,
+            references=references,
+            correspondences=[asdict(m) for m in matches],
+            coverage="local-reference-alignment",
+        )
     return result
 
 

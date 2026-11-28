@@ -87,7 +87,9 @@ class Database:
         with self.pool.connection() as c:
             return c.execute("SELECT * FROM workspaces WHERE id=%s", (ident,)).fetchone()
 
-    def new_job(self, workspace, subject, filename, workspace_limit, queue_limit=100):
+    def new_job(
+        self, workspace, subject, filename, workspace_limit, queue_limit=100, profile="rules"
+    ):
         ident = uuid4()
         key = f"workspaces/{workspace}/jobs/{ident}/input{Path(filename).suffix.lower()}"
         with self.pool.connection() as c:
@@ -113,8 +115,8 @@ class Database:
             if active or count >= workspace_limit:
                 raise QueueFull()
             return c.execute(
-                "INSERT INTO jobs(id,workspace_id,created_by,state,original_name,source_key,engine_revision) VALUES (%s,%s,%s,'uploading',%s,%s,%s) RETURNING *",
-                (ident, workspace, subject, filename, key, engine_revision()),
+                "INSERT INTO jobs(id,workspace_id,created_by,state,original_name,source_key,engine_revision,profile) VALUES (%s,%s,%s,'uploading',%s,%s,%s,%s) RETURNING *",
+                (ident, workspace, subject, filename, key, engine_revision(), profile),
             ).fetchone()
 
     def enqueue(self, ident, size, digest):

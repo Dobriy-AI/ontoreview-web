@@ -14,32 +14,41 @@ import sys
 import time
 from pathlib import Path
 
+from .contracts import MAX_BUNDLE, MAX_RESULT, input_limit
 from .database import engine_revision
-from .engine import INPUT_FORMATS, assess
+from .engine import INPUT_FORMATS, analyse_pair, assess
 
-MAX_INPUT = 10 * 1024 * 1024
-MAX_RESULT = 16 * 1024 * 1024
 WORK = Path("/work")
 
 
 def stage(payload, directory=WORK):
     suffix = payload["suffix"]
-    if suffix not in INPUT_FORMATS or payload["engine_revision"] != engine_revision():
+    profile = payload.get("profile", "rules")
+    limit = input_limit(profile)
+    valid_suffix = suffix in INPUT_FORMATS if profile == "rules" else suffix == ".json"
+    if not valid_suffix or payload["engine_revision"] != engine_revision():
         raise ValueError("Unsupported worker contract")
     data = base64.b64decode(payload["input"], validate=True)
-    if not data or len(data) > MAX_INPUT or hashlib.sha256(data).hexdigest() != payload["sha256"]:
+    if not data or len(data) > limit or hashlib.sha256(data).hexdigest() != payload["sha256"]:
         raise ValueError("Input size or hash mismatch")
     source = directory / ("input" + suffix)
     source.write_bytes(data)
     temporary = directory / "task.tmp"
-    temporary.write_text(json.dumps({"source": source.name, "sha256": payload["sha256"]}))
+    temporary.write_text(
+        json.dumps({"source": source.name, "sha256": payload["sha256"], "profile": profile})
+    )
     temporary.replace(directory / "task.json")
 
 
 def execute(directory=WORK):
     task = json.loads((directory / "task.json").read_text())
     source = directory / task["source"]
-    if source.parent != directory or source.suffix not in INPUT_FORMATS:
+    profile = task.get("profile", "rules")
+    input_limit(profile)
+    valid_suffix = (
+        source.suffix in INPUT_FORMATS if profile == "rules" else source.suffix == ".json"
+    )
+    if source.parent != directory or not valid_suffix:
         raise ValueError("Invalid staged input")
     if hashlib.sha256(source.read_bytes()).hexdigest() != task["sha256"]:
         raise ValueError("Staged input changed")
@@ -49,7 +58,7 @@ def execute(directory=WORK):
         contextlib.redirect_stdout(sink),
         contextlib.redirect_stderr(sink),
     ):
-        result = assess(source)
+        result = assess(source) if profile == "rules" else analyse_pair(source, profile)
     encoded = json.dumps(result).encode()
     if len(encoded) > MAX_RESULT:
         raise ValueError("Result exceeds limit")
@@ -69,7 +78,7 @@ def main():
     args = parser.parse_args()
     if args.operation == "stage":
         size = int(sys.stdin.buffer.readline(32))
-        if not 0 < size <= MAX_INPUT * 2:
+        if not 0 < size <= MAX_BUNDLE * 2:
             raise ValueError("Staging envelope exceeds limit")
         stage(json.loads(sys.stdin.buffer.read(size)))
         print("staged")

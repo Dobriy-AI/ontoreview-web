@@ -1,0 +1,389 @@
+import {createWorkspacePicker} from './workspace-picker.js'
+
+// Ontology content is always text, including labels, messages and changed statements.
+function node(tag, text = '', className = '') {
+  const result = document.createElement(tag)
+  result.textContent = text
+  result.className = className
+  return result
+}
+function button(text, action, primary = false) {
+  const result = node('button', text, `or-button${primary ? ' primary' : ''}`)
+  result.type = 'button'
+  result.onclick = action
+  return result
+}
+function paragraph(text) { return node('p', text, 'or-hint') }
+function card(title) {
+  const result = node('section', '', 'or-card or-sec')
+  if (title) result.append(node('h2', title, 'or-h2'))
+  return result
+}
+function link(text, href) {
+  const result = node('a', text, 'or-button')
+  result.href = href
+  return result
+}
+function search(label, onChange) {
+  const wrapper = node('label', label, 'review-field')
+  const input = node('input')
+  input.type = 'search'
+  input.placeholder = label
+  input.oninput = () => onChange(input.value)
+  wrapper.append(input)
+  return wrapper
+}
+function table(headers, rows) {
+  const wrapper = node('div', '', 'table-scroll')
+  wrapper.tabIndex = 0
+  const table = node('table', '', 'or-table review-table')
+  const head = node('thead'), heading = node('tr'), body = node('tbody')
+  for (const title of headers) {
+    const header = node('th', title)
+    header.scope = 'col'
+    heading.append(header)
+  }
+  head.append(heading)
+  for (const values of rows) {
+    const row = node('tr')
+    for (const value of values) row.append(node('td', value ?? ''))
+    body.append(row)
+  }
+  table.append(head, body)
+  wrapper.append(table)
+  return wrapper
+}
+function stats(values) {
+  const result = node('dl', '', 'review-stats')
+  for (const [label, value] of values) {
+    const item = node('div')
+    item.append(node('dt', label), node('dd', String(value)))
+    result.append(item)
+  }
+  return result
+}
+function preference() {
+  try { return localStorage.getItem('ontoreview.severity') || 'all' } catch { return 'all' }
+}
+
+export const views = {
+  issues: ['Quality issues', 'Findings, affected terms and check coverage.'],
+  compare: ['Compare', 'Compare two ontology versions by their terms and statements.'],
+  interoperability: ['Interoperability', 'Assess alignment with a reference ontology.'],
+  terms: ['Term database', 'Browse ontology terms and the bundled vocabulary snapshots.'],
+  settings: ['Settings', 'Review preferences and service capabilities.'],
+  about: ['About OntoReview', 'Ontology documentation, review and quality checks.'],
+  help: ['Help', 'Upload, review and compare ontologies in your workspace.'],
+}
+
+export function createReviews({root, api, workspace, feedback, runAnalysis, config}) {
+  let generation = 0
+  let pickers = []
+  let timer
+  let pickerId = 0
+  let chosen = {}
+
+  function picker(label, options, value, change) {
+    const wrapper = node('div', '', 'review-field')
+    const id = `review-picker-${++pickerId}`
+    const caption = node('span', label)
+    caption.id = id + '-label'
+    const control = node('div', '', 'review-picker')
+    const trigger = button('', () => {})
+    trigger.setAttribute('aria-haspopup', 'listbox')
+    trigger.setAttribute('aria-expanded', 'false')
+    trigger.setAttribute('aria-controls', id + '-options')
+    trigger.setAttribute('aria-labelledby', `${caption.id} ${id}-value`)
+    const text = node('span')
+    text.dataset.pickerValue = ''
+    text.id = id + '-value'
+    trigger.append(text, node('span', '⌄', 'picker-chevron'))
+    const list = node('div')
+    list.id = id + '-options'
+    list.role = 'listbox'
+    list.setAttribute('aria-labelledby', caption.id)
+    list.hidden = true
+    control.append(trigger, list)
+    wrapper.append(caption, control)
+    const instance = createWorkspacePicker(control, option => change(option.id))
+    instance.setOptions(options, value)
+    pickers.push(instance)
+    return wrapper
+  }
+  function runOptions(jobs) {
+    return jobs.map(job => ({id: job.id, name: `${job.original_name}, ${new Date(job.created_at).toLocaleString()}`}))
+  }
+  function empty(text) {
+    const panel = card('No ontology selected')
+    panel.append(paragraph(text), link('Upload an ontology', '#build'), link('Open run history', '#history'))
+    root.append(panel)
+  }
+  function selectedRun(jobs, profile, requested) {
+    const eligible = jobs.filter(job => job.profile === profile)
+    const selected = eligible.find(job => job.id === requested) || eligible.find(job => job.state === 'completed') || eligible[0]
+    if (!selected) return null
+    const select = picker('Assessment', runOptions(eligible), selected.id,
+      id => { location.hash = `${profile === 'rules' ? 'issues' : profile}/${id}` })
+    root.append(select)
+    if (selected.state !== 'completed') {
+      const panel = card(selected.state === 'failed' ? 'Assessment failed' : 'Assessment in progress')
+      panel.append(paragraph(selected.state === 'failed'
+        ? 'The ontology could not be processed within the service limits. Check the file format and try again.'
+        : 'This view will update when the worker finishes.'), link('Open run history', '#history'))
+      root.append(panel)
+      return null
+    }
+    return selected
+  }
+  async function loadResult(job) {
+    return api(`/api/workspaces/${workspace()}/jobs/${job.id}/result`)
+  }
+  function downloads(job) {
+    return link('Download JSON', `/api/workspaces/${workspace()}/jobs/${job.id}/download/result`)
+  }
+
+  function quality(document, job) {
+    const heading = card(document.ontology?.title || job.original_name)
+    const counts = document.summary.by_severity || {}
+    heading.append(stats([['Errors', counts.error || 0], ['Warnings', counts.warning || 0],
+      ['Information', counts.info || 0], ['Terms', document.ontology?.terms || 0]]), downloads(job))
+    const coverage = node('details', '', 'check-coverage')
+    coverage.append(node('summary', 'Check coverage'))
+    coverage.append(table(['Check', 'Status'], Object.values(document.evaluations || {}).map(check =>
+      [check.title, check.status === 'ran' ? 'Completed' : check.status === 'off' ? 'Not run' : check.status])))
+    heading.append(coverage)
+    root.append(heading)
+    const issues = document.issues || []
+    const controls = node('div', '', 'review-toolbar'), output = node('div', '', 'issue-list')
+    let severity = preference(), query = ''
+    const render = () => {
+      const matched = issues.filter(issue => (severity === 'all' || issue.severity === severity) &&
+        [issue.key, issue.title, ...(issue.elements || [])].join(' ').toLowerCase().includes(query.toLowerCase()))
+      output.replaceChildren(paragraph(`${matched.length} of ${issues.length} issue types`))
+      if (!matched.length) output.append(paragraph(issues.length ? 'No issues match these filters.' : 'No issues were reported by the checks that ran.'))
+      for (const issue of matched) {
+        const detail = node('details', '', 'or-card issue')
+        const heading = node('summary')
+        heading.append(node('span', issue.severity, `severity ${issue.severity}`), node('strong', issue.title), node('code', issue.key))
+        detail.append(heading)
+        const content = node('div', '', 'issue-content')
+        const rule = document.report?.rules?.find(rule => rule.id === issue.key)
+        if (rule?.description) content.append(paragraph(rule.description))
+        const findings = (document.report?.findings || []).filter(finding => finding.rule === issue.key)
+        const rows = findings.length ? findings.map(f => [[f.subject_label, f.subject].filter(Boolean).join('\n') || 'Ontology metadata', f.message])
+          : (issue.elements || []).map(iri => [iri, ''])
+        content.append(paragraph(`Reported by ${(issue.found_by || []).join(', ')}. ${rows.length} findings.`))
+        let shown = 100
+        const findingsTable = node('div')
+        const more = button('Show more affected terms', () => { shown += 100; draw() })
+        function draw() {
+          findingsTable.replaceChildren(table(['Affected term', 'Finding'], rows.slice(0, shown)))
+          more.hidden = shown >= rows.length
+        }
+        draw()
+        content.append(findingsTable, more)
+        detail.append(content)
+        output.append(detail)
+      }
+    }
+    controls.append(picker('Severity', [{id: 'all', name: 'All severities'}, {id: 'error', name: 'Errors'},
+      {id: 'warning', name: 'Warnings'}, {id: 'info', name: 'Information'}], severity, value => { severity = value; render() }),
+    search('Search issues or term IRIs', value => { query = value; render() }))
+    root.append(controls, output)
+    render()
+  }
+
+  function pairForm(profile, jobs) {
+    const candidates = jobs.filter(job => job.profile === 'rules' && job.state === 'completed')
+    const panel = card(profile === 'compare' ? 'Choose versions' : 'Choose source and reference')
+    if (candidates.length < 2) {
+      panel.append(paragraph('Upload and assess two ontology files to run this analysis.'), link('Upload an ontology', '#build'))
+      root.append(panel)
+      return
+    }
+    const saved = chosen[profile] || []
+    let source = candidates.find(job => job.id === saved[0])?.id || candidates[profile === 'compare' ? 1 : 0].id
+    let reference = candidates.find(job => job.id === saved[1])?.id || candidates[profile === 'compare' ? 0 : 1].id
+    const fields = node('div', '', 'review-toolbar')
+    const run = button(profile === 'compare' ? 'Compare versions' : 'Assess alignment', async () => {
+      run.disabled = true
+      try {
+        await runAnalysis({profile, source_job_id: source, reference_job_id: reference})
+      } catch (error) { feedback(error.message); run.disabled = source === reference }
+    }, true)
+    const change = () => { chosen[profile] = [source, reference]; run.disabled = source === reference }
+    fields.append(picker(profile === 'compare' ? 'Previous version' : 'Source ontology', runOptions(candidates), source, id => { source = id; change() }),
+      picker(profile === 'compare' ? 'Current version' : 'Reference ontology', runOptions(candidates), reference, id => { reference = id; change() }))
+    panel.append(fields)
+    panel.append(paragraph(profile === 'compare'
+      ? 'Terms are matched by IRI. The report lists added, removed and modified terms and changed ontology metadata.'
+      : 'Uses shared IRIs, labels, synonyms, asserted mappings and hierarchy traversal. Scores cover alignment with this reference. Full CDI and SI scores require models that are not enabled on this service.'))
+    panel.append(run)
+    change()
+    root.append(panel)
+  }
+  function comparison(document, job) {
+    const panel = card(`${document.inputs[0].name} → ${document.inputs[1].name}`)
+    panel.append(stats(Object.entries(document.summary)), downloads(job))
+    const changes = document.changes
+    for (const [title, items] of [['Added terms', changes.added], ['Removed terms', changes.removed],
+      ['Modified terms', changes.modified], ['Ontology metadata', changes.metadata_changes]]) {
+      const section = node('details', '', 'change-group')
+      section.open = items.length > 0
+      section.append(node('summary', `${title} (${items.length})`))
+      let shown = 100
+      const output = node('div')
+      const more = button('Show more changes', () => { shown += 100; draw() })
+      function draw() {
+        output.replaceChildren(...items.slice(0, shown).map(item => {
+          const entry = node('div', '', 'change-entry')
+          entry.append(node('strong', item.label), paragraph(item.iri))
+          for (const [kind, statements] of [['Added', item.added], ['Removed', item.removed]]) {
+            for (const [predicate, value] of statements || []) entry.append(node('p', `${kind}: ${predicate} ${value}`, 'statement'))
+          }
+          return entry
+        }))
+        more.hidden = shown >= items.length
+      }
+      draw()
+      section.append(output, more)
+      panel.append(section)
+    }
+    if (!Object.values(document.summary).some(Boolean) && !changes.metadata_changes.length) panel.append(paragraph('No differences were found.'))
+    root.append(panel)
+  }
+  function interoperability(document, job) {
+    const panel = card(`${document.inputs[0].name} against ${document.inputs[1].name}`)
+    const summary = document.summary
+    panel.append(stats([['Alignment', summary.align.toFixed(3)], ['Aligned entities', `${summary.n_aligned_entities} / ${summary.n_entities}`],
+      ['Definition coverage', `${Math.round(summary.definition_coverage * 100)}%`]]),
+    paragraph('Alignment is the mean weighted match strength, from 0 to 1. It is not the full CDI or SI score. Lexical matches are candidates for review, not proof of semantic equivalence.'), downloads(job))
+    const output = node('div')
+    let query = '', shown = 100
+    const more = button('Show more entities', () => { shown += 100; draw() })
+    function draw() {
+      const rows = document.entities.filter(item => [item.label, item.entity, item.best_target, item.method].join(' ').toLowerCase().includes(query.toLowerCase()))
+      output.replaceChildren(paragraph(`${rows.length} entities`), table(['Source entity', 'Best target', 'Relation', 'Strength', 'Method'],
+        rows.slice(0, shown).map(row => [row.entity, row.best_target || 'No match', row.relation, row.a_e, row.method])))
+      more.hidden = shown >= rows.length
+    }
+    panel.append(search('Search entities or matches', value => { query = value; shown = 100; draw() }), output, more)
+    draw()
+    root.append(panel)
+  }
+
+  async function terms(jobs, token) {
+    const candidates = jobs.filter(job => job.profile === 'rules' && job.state === 'completed')
+    const options = [{id: 'bundled', name: 'Bundled reference vocabularies'}, ...runOptions(candidates)]
+    let source = chosen.terms || candidates[0]?.id || 'bundled'
+    if (!options.some(option => option.id === source)) source = 'bundled'
+    root.append(picker('Term source', options, source, id => { chosen.terms = id; render('terms', jobs) }))
+    const panel = card('Terms'), output = node('div')
+    let query = '', offset = 0, requestId = 0
+    let inventory = null
+    if (source !== 'bundled') {
+      const job = candidates.find(item => item.id === source)
+      const result = await loadResult(job)
+      if (token !== generation) return
+      if (!result.web?.terms) {
+        panel.append(paragraph('This older run has no term index. Build it from the saved ontology file.'),
+          button('Build term index', async event => {
+            const trigger = event.currentTarget
+            trigger.disabled = true
+            try { await runAnalysis({profile: 'rules', source_job_id: source}); chosen.terms = '' }
+            catch (error) { feedback(error.message); trigger.disabled = false }
+          }, true))
+        root.append(panel)
+        return
+      }
+      inventory = result.web.terms
+    }
+    const pager = node('div', '', 'review-toolbar')
+    const previous = button('Previous', () => { offset = Math.max(0, offset - 100); draw() })
+    const next = button('Next', () => { offset += 100; draw() })
+    pager.append(previous, next)
+    async function draw() {
+      const id = ++requestId
+      try {
+        let rows, total
+        if (inventory) {
+          const matched = inventory.filter(item => [item.label, item.iri, item.definition].join(' ').toLowerCase().includes(query.toLowerCase()))
+          total = matched.length
+          rows = matched.slice(offset, offset + 100).map(item => [item.label, item.iri, item.kind.replaceAll('_', ' '), item.definition || '', item.deprecated ? 'Deprecated' : ''])
+        } else {
+          const data = await api(`/api/terms?q=${encodeURIComponent(query)}&offset=${offset}`)
+          if (id !== requestId || token !== generation) return
+          total = data.total
+          rows = data.terms.map(item => [item.labels.join(', '), item.iri, item.types.map(type => type.split(/[#/]/).at(-1)).join(', '), item.ontology, item.deprecated ? 'Deprecated' : ''])
+        }
+        output.replaceChildren(paragraph(total ? `${offset + 1} to ${Math.min(offset + 100, total)} of ${total} terms` : 'No terms match this search.'),
+          table(['Label', 'IRI', 'Kind', inventory ? 'Definition' : 'Vocabulary', 'Status'], rows))
+        previous.disabled = offset === 0
+        next.disabled = offset + 100 >= total
+      } catch (error) { if (token === generation && id === requestId) feedback(error.message) }
+    }
+    panel.append(search('Search labels, IRIs or definitions', value => {
+      query = value; offset = 0; ++requestId; clearTimeout(timer); timer = setTimeout(draw, 200)
+    }), output, pager)
+    root.append(panel)
+    await draw()
+  }
+  function information(view) {
+    const panel = card(views[view][0])
+    if (view === 'settings') {
+      panel.append(picker('Default issue filter on this browser', [{id: 'all', name: 'All severities'}, {id: 'error', name: 'Errors'},
+        {id: 'warning', name: 'Warnings'}, {id: 'info', name: 'Information'}], preference(), value => {
+        try { localStorage.setItem('ontoreview.severity', value); feedback('Review preference saved on this browser') }
+        catch { feedback('This browser does not allow saved preferences') }
+      }), paragraph('This preference filters the display. Every built-in rule still runs.'),
+      table(['Capability', 'Current setting'], [['Quality checks', 'All built-in rules'], ['Imports', 'Not loaded'],
+        ['Comparison', 'IRI matching and statement changes'], ['Interoperability', 'Local reference alignment'],
+        ['External services and AI models', 'Not enabled'], ['Upload limit', `${Math.round(config().max_upload_bytes / 1024 / 1024)} MiB per file`],
+        ['Saved results', 'Retained until deleted from run history']]))
+    } else if (view === 'about') {
+      panel.append(paragraph(`OntoReview ${config().engine_version || ''} provides the assessment, comparison and alignment engines.`),
+        paragraph('The hosted service adds accounts, shared workspaces, saved results and isolated execution.'),
+        link('OntoReview source', 'https://github.com/sensein/ontoreview'), link('Web service source', 'https://github.com/Dobriy-AI/ontoreview-web'),
+        paragraph(`Engine revision: ${config().engine_revision || 'Loading'}`))
+    } else {
+      for (const [title, text] of [
+        ['Build', 'Upload Turtle as .ttl or RDF/XML as .rdf or .owl. Run checks, then open Quality issues. Imports are not fetched.'],
+        ['Quality issues', 'Choose a saved run, filter by severity or search a term IRI. Expand an issue to read the findings and affected terms. Check coverage shows exactly which evaluators ran.'],
+        ['Compare', 'Upload and assess both versions, then choose the previous and current runs. The comparison is saved in run history.'],
+        ['Interoperability', 'Upload and assess a source and a reference ontology. Inspect alignment strengths and the evidence behind each match. The hosted profile does not calculate full CDI or SI scores.'],
+        ['Term database', 'Browse the terms extracted from your ontology or search the bundled reference vocabularies. Older runs can build their term index from the saved input.'],
+        ['Organisations and history', 'Choose a workspace in the sidebar. Its members share the saved runs. Delete removes that run and its files. Comparisons keep their own input snapshots, so delete those runs too when removing all copies of an ontology.'],
+      ]) panel.append(node('h3', title), paragraph(text))
+    }
+    root.append(panel)
+  }
+  async function render(view, jobs = [], requested = '') {
+    const token = ++generation
+    clearTimeout(timer)
+    pickers.forEach(picker => picker.destroy())
+    pickers = []
+    root.replaceChildren()
+    if (!views[view]) return
+    if (['settings', 'about', 'help'].includes(view)) { information(view); return }
+    if (!workspace()) { empty('Sign in to access your workspace and saved results.'); return }
+    if (view === 'terms') { await terms(jobs, token); return }
+    if (view !== 'issues') pairForm(view, jobs)
+    const profile = view === 'issues' ? 'rules' : view
+    const job = selectedRun(jobs, profile, requested)
+    if (!job) {
+      if (view === 'issues' && !jobs.some(job => job.profile === 'rules')) empty('Upload an ontology to see its quality issues here.')
+      return
+    }
+    const loading = paragraph('Loading saved results…')
+    root.append(loading)
+    try {
+      const document = await loadResult(job)
+      if (token !== generation) return
+      loading.remove()
+      if (view === 'issues') quality(document, job)
+      else if (view === 'compare') comparison(document, job)
+      else interoperability(document, job)
+    } catch (error) { if (token === generation) { loading.textContent = error.message; feedback(error.message) } }
+  }
+  return {render, reset() { chosen = {}; ++generation }}
+}

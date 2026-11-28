@@ -1,7 +1,9 @@
 /* The upstream stylesheet owns colours, typography, cards and navigation.
    This file supplies the service layout and controls outside NiceGUI/Quasar. */
 * { box-sizing: border-box; }
+html, body { overscroll-behavior-y: none; }
 body { margin: 0; }
+.service-shell > aside, .table-scroll, [role=listbox] { overscroll-behavior: contain; }
 a { color: var(--or-primary); }
 button, input, select { font: inherit; }
 button, a, input, select { touch-action: manipulation; }
@@ -63,6 +65,42 @@ th, td { padding: 12px; border-bottom: 1px solid var(--or-line); vertical-align:
 td:first-child { overflow-wrap: anywhere; min-width: 140px; max-width: 240px; }
 td a { display: block; margin-bottom: 6px; }
 .status { white-space: nowrap; }
+#review-view { display: grid; gap: 20px; }
+.review-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; margin-bottom: 16px; }
+.review-toolbar > .review-field { flex: 1 1 220px; }
+.review-field { display: grid; gap: 8px; font-size: 13px; min-width: 0; max-width: 100%; margin-bottom: 12px; }
+.review-field input { width: 100%; min-height: 40px; border: 1px solid var(--or-input); border-radius: 8px; padding: 9px 12px; background: var(--or-card); color: var(--or-ink); }
+.review-picker { position: relative; min-width: 0; }
+.review-picker > button { width: 100%; min-height: 40px; display: flex; justify-content: space-between; gap: 12px; border-color: var(--or-input); border-radius: 8px; color: var(--or-ink); background: var(--or-card); text-align: left; }
+.review-picker [data-picker-value] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-picker [role=listbox] { position: absolute; top: calc(100% + 5px); width: 100%; max-height: 260px; overflow-y: auto; z-index: 6; padding: 4px; border: 1px solid var(--or-input); border-radius: 8px; background: var(--or-card); box-shadow: 0 8px 20px #10182822; }
+.review-picker [role=option] { display: block; width: 100%; padding: 10px; border: 0; border-radius: 5px; background: transparent; color: var(--or-ink); text-align: left; font-size: 13px; cursor: pointer; overflow-wrap: anywhere; }
+.review-picker [role=option]:hover, .review-picker [role=option]:focus, .review-picker [aria-selected=true] { background: var(--or-bg); }
+.review-picker [aria-selected=true]::after { content: ' ✓'; }
+.review-stats { display: flex; flex-wrap: wrap; gap: 20px 44px; margin: 12px 0 24px; }
+.review-stats dt { color: var(--or-muted); font-size: 13px; text-transform: capitalize; }
+.review-stats dd { font-size: 28px; font-weight: 600; margin: 4px 0 0; }
+.review-table { width: 100%; font-size: 13px; }
+.review-table td { overflow-wrap: anywhere; min-width: 120px; max-width: 440px; white-space: pre-wrap; }
+.check-coverage { margin-top: 20px; }
+summary { cursor: pointer; }
+.check-coverage summary, .change-group > summary { padding: 12px 0; font-weight: 600; }
+.issue-list { display: grid; gap: 12px; }
+.issue { overflow: hidden; }
+.issue > summary { padding: 18px; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.issue > summary::before { content: '›'; font-size: 20px; }
+.issue[open] > summary::before { transform: rotate(90deg); }
+.issue summary strong { flex: 1; min-width: 160px; }
+.issue-content { border-top: 1px solid var(--or-line); padding: 16px 20px 20px; }
+.severity { padding: 3px 8px; border-radius: 5px; font-size: 12px; text-transform: capitalize; }
+.severity.error { background: #fef3f2; color: #b42318; }
+.severity.warning { background: #fffaeb; color: #93370d; }
+.severity.info { background: #f2f4f7; color: #344054; }
+.change-group { border-top: 1px solid var(--or-line); margin-top: 16px; }
+.change-entry { padding: 12px 0; border-bottom: 1px solid var(--or-line); overflow-wrap: anywhere; }
+.statement { font-family: ui-monospace, monospace; font-size: 12px; white-space: pre-wrap; }
+#review-view .or-sec > .or-button { margin: 0 10px 8px 0; }
+#review-view .or-hint, #review-view h2 { overflow-wrap: anywhere; }
 @media (max-width: 1100px) { .build-columns { grid-template-columns: 1fr; } }
 @media (max-width: 900px) {
   .service-shell { display: block; }

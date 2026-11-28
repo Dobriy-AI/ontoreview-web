@@ -19,7 +19,7 @@ The adapter uses `GET /admin/realms/{realm}/organizations/members/{member-id}/or
 
 Retain OntoReview’s original branding, dark sidebar, typography, compact page headings and card styles. Only account login and organisation controls are new interface elements. No shared Dobriy AI theme is applied to the application.
 
-The presentation adapter reads literal CSS and navigation data from the pinned upstream package, without importing its stateful NiceGUI application. Brand assets come from the same package. The compatibility test fails if that presentation contract changes. Upstream screens still need their actions connected to workspace-owned service APIs, unavailable workflows are not presented as working.
+The presentation adapter reads literal CSS and navigation data from the pinned upstream package, without importing its stateful NiceGUI application. Brand assets come from the same package. The compatibility test fails if that presentation contract changes. Quality issues reads saved upstream findings through an authorized same-origin endpoint. Compare and Interoperability queue actual upstream analysis from two saved inputs. Term database browses extracted terms or the upstream read-only bundled SQLite snapshots. Settings provides browser-local display preferences and explicit capability information.
 
 ## Two domains, one service
 
@@ -61,7 +61,15 @@ The dispatcher stages input and retrieves output through Kubernetes exec, using 
 
 Worker network isolation requires the deployment to deny all ingress and egress for pods labelled `app=ontoreview-assessment`. Kubernetes manifests alone do not establish that the network plugin enforces these rules. Verify blocked public, cluster and DNS connections in the actual cluster. The dispatcher needs namespaced access to create, inspect and delete Jobs, list pods and execute commands in them. The API needs no Kubernetes privileges. Run one dispatcher initially. Cancellation and automatic cleanup of stale output objects remain future work.
 
-The engine adapter explicitly runs built-in rules with imports, AI, external evaluators, telemetry and configuration discovery disabled. It rejects unexpected installed plugins. This is a configuration boundary, not an execution sandbox. Later profiles can add evaluators with explicit coverage and data destinations.
+The quality adapter runs built-in rules with imports, AI, external evaluators, telemetry and configuration discovery disabled. It rejects unexpected installed plugins. It also serializes a small term inventory alongside the upstream result, under the versioned `web` extension. Old results remain readable. A user can build a missing term index by re-assessing the retained input, without another upload.
+
+`POST /api/workspaces/{id}/analyses` accepts only saved run IDs and an allowlisted profile. Both inputs must be completed quality runs in the currently authorized workspace. Quotas apply before storage reads. Each comparison or alignment job owns a JSON snapshot of the two inputs, including their names, IDs and hashes. It does not depend on the lifetime of earlier jobs. Deleting the original run therefore does not delete copies in a comparison. The Help screen explains this ownership.
+
+Individual ontology inputs remain limited to 10 MiB. The server-created two-file bundle is bounded to 30 MiB, including base64 overhead. Worker staging allows this size only for paired profiles. Each embedded file is hash-checked and written under a generated local filename. Results remain bounded to 16 MiB. Worker scratch is 128 MiB and the ephemeral-storage limit is 256 MiB. No RDF parsing moves into the API.
+
+Comparison calls upstream `ontoreview.diff.compare` with imports disabled and retains its added, removed, modified and metadata statements. Local-reference interoperability calls the upstream CDI engine with `LocalFileSource` and `backend=None`. It reports alignment, per-entity evidence and definition coverage. Generality and full CDI remain null, and no SI score is claimed. These are configuration boundaries, not an execution sandbox.
+
+The result endpoint rechecks membership before reading private S3 bytes, verifies the profile schema and returns no-store JSON. The browser renders ontology labels and statements as text. A workspace change discards displayed results and prevents in-flight results from the previous workspace from appearing. Bundled term queries use a read-only SQLite connection, bounded pagination and escaped, parameterized search.
 
 ## Operations and configuration
 
@@ -73,4 +81,4 @@ Configuration uses `ONTOWEB_` environment variables or an explicitly supplied pr
 
 The container image is built from the locked dependencies and runs as an unprivileged user. Pin the same immutable image digest for the API, dispatcher and workers. Configure TLS ingress, both allowed origins, private storage, exact identity callbacks and a dedicated database in the infrastructure repository. Run migrations before serving requests. Keep database and object-store recovery procedures with the deployment.
 
-Deployment acceptance covers login on both domains, shared workspace history, a real upstream assessment, original and result downloads, deletion and worker isolation. Organisation management and additional assessment profiles remain separate increments.
+Deployment acceptance covers login on both domains, shared workspace history, a real upstream assessment, original and result downloads, deletion and worker isolation. Organisation management, repairs, documentation exports and additional evaluators remain separate increments.
