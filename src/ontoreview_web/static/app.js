@@ -2,6 +2,7 @@ const element = id => document.getElementById(id)
 let currentWorkspace = ''
 let maxBytes = 0
 let loadGeneration = 0
+let historyTimer
 
 function feedback(message) { element('feedback').textContent = message }
 async function api(path, options = {}) {
@@ -19,11 +20,10 @@ function cell(row, value) {
   return td
 }
 async function loadHistory() {
+  clearTimeout(historyTimer)
   if (!currentWorkspace) return
   const generation = ++loadGeneration
   const workspace = currentWorkspace
-  element('jobs').replaceChildren()
-  element('empty').hidden = true
   try {
     const data = await api(`/api/workspaces/${workspace}/jobs`)
     if (generation !== loadGeneration) return
@@ -59,6 +59,9 @@ async function loadHistory() {
       }
       element('jobs').append(row)
     }
+    if (data.jobs.some(job => ['uploading', 'queued', 'running', 'deleting'].includes(job.state))) {
+      historyTimer = setTimeout(loadHistory, 3000)
+    }
   } catch (error) { if (generation === loadGeneration) feedback(error.message) }
 }
 element('workspace').onchange = () => { currentWorkspace = element('workspace').value; feedback(''); loadHistory() }
@@ -77,6 +80,7 @@ element('upload-form').onsubmit = async event => {
     })
     feedback('Ontology stored. Assessment queued.')
     element('upload-form').reset()
+    location.hash = 'history'
     await loadHistory()
   } catch (error) { feedback(error.message) }
   finally { element('upload-button').disabled = false }

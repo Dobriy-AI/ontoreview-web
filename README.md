@@ -2,7 +2,9 @@
 
 A web service companion to [OntoReview](https://github.com/sensein/ontoreview), for assessing ontologies in personal and organisation workspaces.
 
-This repository implements the service foundation: Keycloak sign-in, live organisation membership checks, PostgreSQL sessions and assessment history, private S3 uploads and downloads, a durable queue and a browser interface. The isolated worker dispatcher and organisation management controls are still pending. Uploads currently enter the queue but do not execute automatically. This version is for local integration and development.
+The service supports Keycloak sign-in, personal and existing organisation workspaces, private S3 uploads, isolated assessment workers and persistent history. Upload a Turtle or RDF/XML ontology, follow its progress and download the original file or JSON results. The initial assessment profile runs OntoReview's built-in rules.
+
+Available at [ontoreview.net](https://ontoreview.net) and [ontoreview.org](https://ontoreview.org). Both addresses use the same service and data. The interface retains OntoReview's original design.
 
 ## Repository boundary
 
@@ -61,6 +63,8 @@ CI runs the full suite against PostgreSQL on both supported Python versions. Ide
 | `database.py`, `migrations/` | Persistence, quotas and atomic queue transitions |
 | `storage.py` | S3 operations and short-lived download links |
 | `engine.py` | Pinned upstream rules-only adapter |
+| `dispatcher.py` | Queue leases, isolated Kubernetes Jobs and private result storage |
+| `worker.py` | Bounded input staging and one assessment per disposable pod |
 | `settings.py`, `cli.py` | Configuration and explicit operations |
 
-Next implement the isolated worker dispatcher, organisation creation and invitations, automated file cleanup and deployment. The [architecture document](docs/architecture.md) defines these remaining boundaries.
+Organisation creation and invitations, automatic retention cleanup, cancellation, additional evaluation profiles and the remaining upstream workflows are not yet available. The [architecture document](docs/architecture.md) describes the implemented boundaries and deployment requirements.
