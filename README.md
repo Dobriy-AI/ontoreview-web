@@ -2,7 +2,7 @@
 
 A web service companion to [OntoReview](https://github.com/sensein/ontoreview), for assessing ontologies in personal and organisation workspaces.
 
-The service supports Keycloak sign-in, personal and existing organisation workspaces, private S3 uploads, isolated assessment workers and persistent history. Upload a Turtle or RDF/XML ontology and review readable quality findings, affected terms and check coverage. Compare saved versions, assess alignment with a reference ontology, browse terms and download the results. Quality assessment runs OntoReview's built-in rules.
+The service supports Keycloak sign-in, personal and existing organisation workspaces, private S3 uploads, isolated assessment workers and persistent history. Upload a Turtle or RDF/XML ontology and review readable quality findings, affected terms and check coverage. Compare saved versions, assess alignment with a reference ontology, browse terms and download the results. Quality assessment runs built-in rules, local OntoCheck metrics, offline IRI checks, ROBOT reports and HermiT reasoning.
 
 Available at [ontoreview.net](https://ontoreview.net) and [ontoreview.org](https://ontoreview.org). Both addresses use the same service and data. The interface retains OntoReview's original design.
 
@@ -39,6 +39,14 @@ Preserve OntoReview’s original interface design. The web shell reads the origi
 
 ## Test
 
+Install Java 17 and the pinned quality runtime before running engine tests. The installer verifies SHA-256 checksums for ROBOT 1.9.11 and the NLTK stopwords archive. The container image includes both.
+
+```sh
+python scripts/install-quality-runtime.py /private/path/quality
+export PATH="/private/path/quality:$PATH"
+export NLTK_DATA=/private/path/quality/nltk_data
+```
+
 ```sh
 # Without a database, PostgreSQL integration tests are skipped.
 uv run --locked pytest -q
@@ -47,7 +55,7 @@ uv run --locked pytest -q
 export ONTOWEB_TEST_DATABASE_URL='postgresql://test:test@127.0.0.1:5432/ontoreview_test'
 uv run --locked pytest -q
 
-# Run the real upstream rules against a trusted local fixture.
+# Run the real upstream checks against a trusted local fixture.
 uv run --locked ontoreview-web-check tests/fixtures/example.ttl
 ```
 
@@ -62,10 +70,12 @@ CI runs the full suite against PostgreSQL on both supported Python versions. Ide
 | `identity.py` | Native Keycloak organisation membership adapter |
 | `database.py`, `migrations/` | Persistence, quotas and atomic queue transitions |
 | `storage.py` | S3 operations and short-lived download links |
-| `engine.py` | Adapters for upstream rules, version comparison and local-reference alignment |
+| `engine.py` | Adapters for upstream quality checks, version comparison and local-reference alignment |
 | `reviews.py`, `contracts.py` | Authorized result retrieval, input snapshots and bounded analysis contracts |
 | `dispatcher.py` | Queue leases, isolated Kubernetes Jobs and private result storage |
 | `worker.py` | Bounded input staging and one assessment per disposable pod |
 | `settings.py`, `cli.py` | Configuration and explicit operations |
 
-Organisation creation and invitations, automatic retention cleanup, cancellation, repairs, documentation export, external evaluators and full model-based CDI/SI scores are not yet available. The [architecture document](docs/architecture.md) describes the implemented boundaries and deployment requirements.
+Coverage lists enabled evaluators, failures, skipped metrics and their reasons. ROBOT and HermiT each have a 90-second limit and evaluate only uploaded axioms. Imports, external endpoint checks and OOPS! submissions are disabled. IRI verification uses the bundled vocabulary snapshots and retains their provenance. Older reports keep their original coverage. Use **Run current checks** to save a new assessment from a retained upload.
+
+Organisation creation and invitations, automatic retention cleanup, cancellation, repairs, documentation export, online checks and full model-based CDI/SI scores are not yet available. The [architecture document](docs/architecture.md) describes the implemented boundaries and deployment requirements.

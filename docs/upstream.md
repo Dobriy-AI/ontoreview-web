@@ -12,9 +12,9 @@ Developing server mode inside the original repository is also reasonable if its 
 
 ## Current boundary
 
-`pyproject.toml` contains the authoritative full upstream commit. `uv.lock` records its resolved dependency graph. The adapter calls `build.check` with an explicit `Config`, then uses the upstream JSON result builder. This last helper is in `cli_evaluate`, so the compatibility tests protect an integration seam that may change. A small public engine result API is a suitable future upstream contribution.
+`pyproject.toml` contains the authoritative full upstream commit. `uv.lock` records its resolved dependency graph. The adapter calls the upstream loader, extractor, rules and individual evaluators with an explicit `Config`, then uses the upstream JSON result builder. Calling evaluators individually lets the hosted service bound ROBOT execution time and remove import declarations only from its disposable input. Check implementations and report parsers remain upstream. The JSON builder is in `cli_evaluate`, so compatibility tests protect an integration seam that may change. A small public engine result API is a suitable future upstream contribution.
 
-The current adapter covers built-in rules only. Its contract tests exercise real findings, result shape and coverage, source hashing, unchanged input, ignored local configuration, disabled imports and malformed input. They run without network access. They do not establish multiuser isolation or container confinement.
+The quality adapter covers built-in rules, offline IRI checks, local OntoCheck metrics, ROBOT and HermiT. Its contract tests exercise actual findings, consistency and inconsistency, result shape and coverage, source hashing, unchanged input, ignored local configuration, disabled imports and malformed input. Python network access is disabled during tests. Kubernetes acceptance separately verifies container confinement, including native Java processes.
 
 ## Adopt an upstream improvement
 

@@ -146,11 +146,45 @@ export function createReviews({root, api, workspace, feedback, runAnalysis, conf
     const heading = card(document.ontology?.title || job.original_name)
     const counts = document.summary.by_severity || {}
     heading.append(stats([['Errors', counts.error || 0], ['Warnings', counts.warning || 0],
-      ['Information', counts.info || 0], ['Terms', document.ontology?.terms || 0]]), downloads(job))
+      ['Information', counts.info || 0], ['Terms', document.ontology?.terms || 0],
+      ['Logical consistency', document.summary.consistent === true ? 'Consistent' : document.summary.consistent === false ? 'Inconsistent' : 'Not determined']]), downloads(job),
+    button('Run current checks', async event => {
+      event.currentTarget.disabled = true
+      try { await runAnalysis({profile: 'rules', source_job_id: job.id}) }
+      catch (error) { feedback(error.message); event.target.disabled = false }
+    }))
+    heading.append(paragraph('This report records the checks run at assessment time. Run current checks to save a new assessment.'))
     const coverage = node('details', '', 'check-coverage')
     coverage.append(node('summary', 'Check coverage'))
-    coverage.append(table(['Check', 'Status'], Object.values(document.evaluations || {}).map(check =>
-      [check.title, check.status === 'ran' ? 'Completed' : check.status === 'off' ? 'Not run' : check.status])))
+    const status = {ran: 'Completed', off: 'Not run', error: 'Failed', skipped: 'Skipped'}
+    coverage.append(table(['Check', 'Status', 'Scope or reason'], Object.values(document.evaluations || {}).map(check =>
+      [check.title, status[check.status] || check.status,
+        check.error || check.reason || check.scope || (check.rules ? `${check.rules} built-in rules.` : 'Not enabled in this saved assessment.') ])))
+    for (const report of document.report?.external || []) {
+      const detail = node('details', '', 'check-coverage')
+      detail.append(node('summary', report.tool))
+      if (report.error || report.note) detail.append(paragraph(report.error || report.note))
+      if (report.metrics?.length) detail.append(table(['Metric', 'Result', 'Status'], report.metrics.map(metric =>
+        [metric.title, metric.value, {ok: 'Pass', warn: 'Warning', info: 'Information', skipped: 'Skipped', error: 'Error'}[metric.status] || metric.status])))
+      for (const item of report.items || []) {
+        const finding = node('details', '', 'check-coverage')
+        finding.append(node('summary', item.name), paragraph(item.description))
+        if (item.note) finding.append(paragraph(item.note))
+        if (item.affected?.length) {
+          const affected = node('div')
+          let shown = 100
+          const more = button('Show more affected terms', () => { shown += 100; draw() })
+          function draw() {
+            affected.replaceChildren(table(['Affected term'], item.affected.slice(0, shown).map(iri => [iri])))
+            more.hidden = shown >= item.affected.length
+          }
+          finding.ontoggle = () => { if (finding.open) draw() }
+          finding.append(affected, more)
+        }
+        detail.append(finding)
+      }
+      coverage.append(detail)
+    }
     heading.append(coverage)
     root.append(heading)
     const issues = document.issues || []
@@ -170,8 +204,9 @@ export function createReviews({root, api, workspace, feedback, runAnalysis, conf
         const rule = document.report?.rules?.find(rule => rule.id === issue.key)
         if (rule?.description) content.append(paragraph(rule.description))
         const findings = (document.report?.findings || []).filter(finding => finding.rule === issue.key)
-        const rows = findings.length ? findings.map(f => [[f.subject_label, f.subject].filter(Boolean).join('\n') || 'Ontology metadata', f.message])
-          : (issue.elements || []).map(iri => [iri, ''])
+        const rows = findings.map(f => [[f.subject_label, f.subject].filter(Boolean).join('\n') || 'Ontology metadata', f.message])
+        const included = new Set(findings.map(f => f.subject))
+        for (const iri of issue.elements || []) if (!included.has(iri)) rows.push([iri, 'See evaluator details in Check coverage.'])
         content.append(paragraph(`Reported by ${(issue.found_by || []).join(', ')}. ${rows.length} findings.`))
         let shown = 100
         const findingsTable = node('div')
@@ -336,7 +371,7 @@ export function createReviews({root, api, workspace, feedback, runAnalysis, conf
         try { localStorage.setItem('ontoreview.severity', value); feedback('Review preference saved on this browser') }
         catch { feedback('This browser does not allow saved preferences') }
       }), paragraph('This preference filters the display. Every built-in rule still runs.'),
-      table(['Capability', 'Current setting'], [['Quality checks', 'All built-in rules'], ['Imports', 'Not loaded'],
+      table(['Capability', 'Current setting'], [['Quality checks', 'Built-in rules, OntoCheck, IRI checks, ROBOT and HermiT'], ['Imports', 'Not loaded'],
         ['Comparison', 'IRI matching and statement changes'], ['Interoperability', 'Local reference alignment'],
         ['External services and AI models', 'Not enabled'], ['Upload limit', `${Math.round(config().max_upload_bytes / 1024 / 1024)} MiB per file`],
         ['Saved results', 'Retained until deleted from run history']]))
