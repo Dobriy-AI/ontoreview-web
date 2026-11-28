@@ -3,7 +3,7 @@
 * { box-sizing: border-box; }
 html, body { overscroll-behavior-y: none; }
 body { margin: 0; }
-.service-shell > aside, .table-scroll, [role=listbox] { overscroll-behavior: contain; }
+.service-shell > aside, .table-scroll, [role=listbox] { overscroll-behavior-y: none; overscroll-behavior-x: contain; }
 a { color: var(--or-primary); }
 button, input, select { font: inherit; }
 button, a, input, select { touch-action: manipulation; }
@@ -66,6 +66,7 @@ td:first-child { overflow-wrap: anywhere; min-width: 140px; max-width: 240px; }
 td a { display: block; margin-bottom: 6px; }
 .status { white-space: nowrap; }
 #review-view { display: grid; gap: 20px; }
+#review-view > * { min-width: 0; }
 .review-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; margin-bottom: 16px; }
 .review-toolbar > .review-field { flex: 1 1 220px; }
 .review-field { display: grid; gap: 8px; font-size: 13px; min-width: 0; max-width: 100%; margin-bottom: 12px; }

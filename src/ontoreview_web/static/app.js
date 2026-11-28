@@ -19,7 +19,7 @@ const workspacePicker = createWorkspacePicker(document.querySelector('.workspace
   element('empty').textContent = 'Loading this workspace…'
   element('result-placeholder').replaceChildren()
   feedback('')
-  showView()
+  renderReview()
   loadHistory()
 })
 
