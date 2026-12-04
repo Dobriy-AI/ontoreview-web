@@ -1,3 +1,4 @@
+const track = (...args) => window.OntoReviewAnalytics?.track(...args)
 // Preserve application bookmarks created before the homepage was introduced.
 const legacyView = location.hash.slice(1).split('/')[0]
 if (['build', 'issues', 'history', 'compare', 'interoperability', 'terms', 'settings', 'about', 'help'].includes(legacyView)) {
@@ -50,6 +51,7 @@ for (const [index, finding] of findings.entries()) {
 document.querySelectorAll('[data-filter]').forEach(button => {
   button.addEventListener('click', () => {
     const filter = button.dataset.filter
+    track('sample-filter', filter)
     document.querySelectorAll('[data-filter]').forEach(other => other.setAttribute('aria-pressed', String(other === button)))
     let visible = 0
     findingsRoot.querySelectorAll('.finding').forEach(finding => {
@@ -73,6 +75,7 @@ const selectFeature = (tab, focus = false) => {
     other.tabIndex = selected ? 0 : -1
   })
   const feature = features[tab.dataset.feature]
+  track('toolkit-tab', tab.dataset.feature)
   const img = document.querySelector('#toolkit-image')
   img.src = feature.image
   img.alt = feature.alt
@@ -103,6 +106,7 @@ document.querySelector('#copy-command').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(text)
     status.textContent = 'Copied'
+    track('command-copy', 'success')
   } catch {
     const range = document.createRange()
     range.selectNodeContents(document.querySelector('#install-command'))
@@ -110,6 +114,7 @@ document.querySelector('#copy-command').addEventListener('click', async () => {
     selection.removeAllRanges()
     selection.addRange(range)
     status.textContent = 'Select and copy the command'
+    track('command-copy', 'manual')
   }
 })
 
@@ -138,6 +143,7 @@ const expandScreenshot = document.querySelector('.window-controls [data-image]')
 const productTitle = document.querySelector('.window-title')
 const videoExternal = document.querySelector('.hero-video-external')
 const stopVideo = () => {
+  track('video-close', 'walkthrough')
   heroMedia.querySelector('iframe')?.remove()
   heroMedia.classList.remove('is-playing', 'show-full-player')
   fitVideo.hidden = true
@@ -149,6 +155,7 @@ const stopVideo = () => {
   playVideo.focus()
 }
 playVideo.addEventListener('click', () => {
+  track('video-open', 'walkthrough')
   const player = document.createElement('iframe')
   player.title = 'OntoReview walkthrough by Tek Raj Chhetri'
   player.src = 'https://www.youtube-nocookie.com/embed/WxV6-ko2W1E?autoplay=1&rel=0&playsinline=1'
@@ -166,6 +173,7 @@ playVideo.addEventListener('click', () => {
 })
 fitVideo.addEventListener('click', () => {
   const full = heroMedia.classList.toggle('show-full-player')
+  track('video-fit', full ? 'full' : 'fill')
   fitVideo.setAttribute('aria-pressed', String(full))
   fitVideo.setAttribute('aria-label', full ? 'Fill the frame with the video' : 'Show full video player and controls')
   fitVideo.title = full ? 'Fill the frame' : 'Show full player and controls'

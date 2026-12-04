@@ -56,3 +56,36 @@ jobs:
           uv run --locked ruff format --check src tests
       - name: Check service and real engine, allowing only the test database
         run: uv run --locked pytest -q
+  analytics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install uv==0.13.10
+          uv sync --locked --python 3.12
+          npm install --prefix "$RUNNER_TEMP/analytics-browser" playwright@1.55.1
+          "$RUNNER_TEMP/analytics-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - name: Check consent, event redaction and product outcomes
+        env:
+          PYTHONPATH: src
+        run: |
+          uv run --locked python scripts/analytics-preview.py > "$RUNNER_TEMP/analytics-preview.log" 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid"' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4202/health/live >/dev/null; then break; fi
+            sleep 1
+          done
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/analytics-browser/node_modules/playwright" node scripts/analytics.browser.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: analytics-browser-screenshots
+          path: artifacts/analytics

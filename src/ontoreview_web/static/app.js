@@ -1,6 +1,16 @@
 import {createWorkspacePicker} from './workspace-picker.js'
 import {createReviews, views} from './reviews.js'
 
+const track = (...args) => window.OntoReviewAnalytics?.track(...args)
+// Only observe runs submitted in this document with consent. Historical reports
+// and repeated polling never count as new completions. No identifiers leave here.
+const measuredRuns = new Map()
+window.addEventListener('ontoreview-analytics-change', event => { if (!event.detail.accepted) measuredRuns.clear() })
+function rememberRun(job) {
+  if (window.OntoReviewAnalytics?.isEnabled()) measuredRuns.set(job.id, {profile: job.profile, started: performance.now()})
+}
+const errorReason = status => status === 429 ? 'rate-limit' : status === 401 ? 'session' : status >= 500 ? 'server' : status >= 400 ? 'validation' : 'unknown'
+
 const element = id => document.getElementById(id)
 let currentWorkspace = ''
 let maxBytes = 0
@@ -9,6 +19,15 @@ let historyTimer
 let jobs = []
 let serviceConfig = {}
 let isGuest = false
+let workspaceReady = false
+let workspaceMeasured = false
+function measureWorkspace() {
+  if (workspaceReady && !workspaceMeasured && window.OntoReviewAnalytics?.isEnabled()) {
+    workspaceMeasured = true
+    track('workspace-ready', isGuest ? 'guest' : 'account')
+  }
+}
+window.addEventListener('ontoreview-analytics-ready', measureWorkspace)
 try {
   const savedHash = sessionStorage.getItem('ontoreview-return-hash')
   sessionStorage.removeItem('ontoreview-return-hash')
@@ -17,6 +36,7 @@ try {
 const reviews = createReviews({root: element('review-view'), api, workspace: () => currentWorkspace,
   feedback, runAnalysis, config: () => serviceConfig})
 const workspacePicker = createWorkspacePicker(document.querySelector('.workspace-picker'), workspace => {
+  track('workspace-change', 'workspace')
   currentWorkspace = workspace.id
   jobs = []
   reviews.reset()
@@ -32,9 +52,12 @@ const workspacePicker = createWorkspacePicker(document.querySelector('.workspace
 function route() { return location.hash.slice(1).split('/') }
 function renderReview() { const [view, id] = route(); reviews.render(view, jobs, id).catch(error => feedback(error.message)) }
 async function runAnalysis(body) {
+  track('assessment-start', body.profile)
   const job = await api(`/api/workspaces/${currentWorkspace}/analyses`, {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
   })
+  track('assessment-queued', body.profile)
+  rememberRun(job)
   feedback('Analysis queued. The result will appear here when it is ready.')
   location.hash = `${body.profile === 'rules' ? 'issues' : body.profile}/${job.id}`
   await loadHistory()
@@ -42,12 +65,15 @@ async function runAnalysis(body) {
 
 function feedback(message) { element('feedback').textContent = message }
 async function api(path, options = {}) {
-  const response = await fetch(path, options)
+  let response
+  try { response = await fetch(path, options) } catch (error) { track('api-error', 'network'); throw error }
   if (response.status === 401) {
+    track('api-error', 'session')
     location.replace('/auth?reason=expired' + location.hash)
     throw new Error('Your session has ended')
   }
   if (!response.ok) {
+    track('api-error', errorReason(response.status))
     const body = await response.json().catch(() => ({}))
     throw new Error(typeof body.detail === 'string' ? body.detail : 'The request could not be completed')
   }
@@ -69,6 +95,14 @@ async function loadHistory() {
     if (generation !== loadGeneration) return
     const changed = JSON.stringify(jobs) !== JSON.stringify(data.jobs)
     jobs = data.jobs
+    for (const job of jobs) {
+      const measured = measuredRuns.get(job.id)
+      if (measured && ['completed', 'failed'].includes(job.state)) {
+        measuredRuns.delete(job.id)
+        track('assessment-' + job.state, measured.profile)
+        track('assessment-seconds', measured.profile, (performance.now() - measured.started) / 1000)
+      }
+    }
     element('jobs').replaceChildren()
     element('empty').hidden = data.jobs.length !== 0
     for (const job of data.jobs) {
@@ -98,6 +132,7 @@ async function loadHistory() {
           if (!confirm(`Delete ${job.original_name} and its assessment files?`)) return
           try {
             await api(`/api/workspaces/${workspace}/jobs/${job.id}`, {method: 'DELETE'})
+            track('assessment-deleted', 'assessment')
             feedback('Assessment deleted')
             await loadHistory()
           } catch (error) { feedback(error.message) }
@@ -135,13 +170,16 @@ element('upload-form').onsubmit = async event => {
   event.preventDefault()
   const file = element('ontology').files[0]
   if (!file) return
-  if (file.size > maxBytes) { feedback('Ontology exceeds the upload limit'); return }
+  if (file.size > maxBytes) { track('form-error', 'validation'); feedback('Ontology exceeds the upload limit'); return }
   element('upload-button').disabled = true
   feedback('Uploading ontology')
+  track('assessment-start', 'rules')
   try {
     const job = await api(`/api/workspaces/${currentWorkspace}/jobs?filename=${encodeURIComponent(file.name)}`, {
       method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: file
     })
+    track('assessment-queued', 'rules')
+    rememberRun(job)
     feedback('Ontology stored. Assessment queued.')
     element('upload-form').reset()
     location.hash = `issues/${job.id}`
@@ -169,6 +207,8 @@ async function start() {
   const data = await response.json()
   element('welcome').hidden = true
   isGuest = data.user.is_guest
+  workspaceReady = true
+  measureWorkspace()
   element('signin').hidden = !isGuest
   if (isGuest) {
     element('guest-notice').hidden = false

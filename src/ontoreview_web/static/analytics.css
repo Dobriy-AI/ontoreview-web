@@ -1,0 +1,14 @@
+#ontoreview-privacy { font-family: HK, 'Hanken Grotesk', sans-serif; color: #141d2e; }
+.analytics-panel { position: fixed; z-index: 2147483100; left: 24px; bottom: 24px; width: min(460px, calc(100vw - 48px)); box-sizing: border-box; padding: 26px; border: 1px solid #dce3f2; border-radius: 20px; background: #fff; box-shadow: 0 16px 70px #14245226; font-size: 15px; line-height: 1.5; max-height: calc(100dvh - 48px); overflow: auto; }
+.analytics-panel[hidden] { display: none; }
+.analytics-panel h2 { font: 700 23px/1.2 HK, 'Hanken Grotesk', sans-serif; margin: 12px 0; letter-spacing: -.5px; }
+.analytics-panel p { margin: 10px 0; color: #53627d; font-size: 15px; line-height: 1.5; }
+.analytics-panel a { color: #304bdf; text-decoration: underline; text-underline-offset: 3px; }
+.analytics-mark { width: 38px; height: 38px; padding: 9px; box-sizing: content-box; border-radius: 16px; background: #eff2ff; fill: none; stroke: #304bdf; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.analytics-panel .analytics-status { font-size: 13px; }
+.analytics-actions { display: flex; gap: 10px; margin-top: 18px; }
+.analytics-actions button { min-height: 46px; flex: 1; padding: 10px 12px; border: 1px solid #304bdf; border-radius: 9px; background: #fff; color: #304bdf; font: 600 15px/1.25 HK, 'Hanken Grotesk', sans-serif; cursor: pointer; }
+.analytics-actions [data-choice=accept] { color: #fff; background: #304bdf; }
+.analytics-actions button:hover { box-shadow: 0 4px 16px #304bdf26; }
+.analytics-panel :focus-visible { outline: 3px solid #304bdf; outline-offset: 4px; }
+@media (max-width: 540px) { .analytics-panel { left: 12px; bottom: 12px; width: calc(100vw - 24px); padding: 20px; max-height: calc(100dvh - 24px); } }

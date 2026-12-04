@@ -114,8 +114,8 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
             "default-src 'self'; "
             "script-src 'self' https://featurehub.dobriy.ai/widget.js; "
             "style-src 'self' 'unsafe-inline'; font-src 'self'; "
-            "connect-src 'self' https://featurehub.dobriy.ai; "
-            "img-src 'self' data: blob:; "
+            "connect-src 'self' https://featurehub.dobriy.ai https://matomo.dobriy.ai; "
+            "img-src 'self' data: blob: https://matomo.dobriy.ai; "
             "frame-src 'self' https://featurehub.dobriy.ai https://www.youtube-nocookie.com; "
             "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         )
@@ -429,6 +429,11 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
     @app.get("/imprint/", include_in_schema=False)
     def imprint():
         return FileResponse(landing / "imprint.html")
+
+    @app.get("/privacy", include_in_schema=False)
+    @app.get("/privacy/", include_in_schema=False)
+    def privacy():
+        return FileResponse(landing / "privacy.html")
 
     @app.get("/about", include_in_schema=False)
     @app.get("/about/", include_in_schema=False)
