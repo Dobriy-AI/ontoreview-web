@@ -1,0 +1,20 @@
+.imprint-header{border-bottom-color:var(--line)}
+.imprint-main{max-width:980px;padding-block:64px 100px}
+.imprint-back{display:inline-block;margin-bottom:32px;color:var(--secondary);font-size:15px}
+.imprint-main h1{font-size:clamp(44px,6vw,72px);letter-spacing:-.05em}
+.imprint-intro{margin-top:20px;font-size:22px}
+.imprint-card{margin-top:48px;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.imprint-operator{padding:36px 40px;background:var(--soft)}
+.imprint-operator .section-label{margin-bottom:18px}
+.imprint-operator h2{font-size:clamp(28px,4vw,36px)}
+.imprint-operator>p:last-child{margin-top:16px}
+.imprint-details{display:grid;grid-template-columns:1fr 1fr;gap:32px 48px;margin:0;padding:36px 40px}
+.imprint-details dt{margin-bottom:10px;font-size:14px;color:var(--secondary)}
+.imprint-details dd{margin:0;font-size:19px;line-height:1.6}
+.imprint-details address{font-style:normal}
+.imprint-main a:not(.imprint-back){color:var(--blue);text-decoration:underline;text-underline-offset:4px;text-decoration-color:#2f4fd855}
+.imprint-main a:hover{text-decoration-color:currentColor}
+.imprint-source{margin-top:22px;font-size:15px;line-height:1.7}
+.imprint-project{margin-top:52px;max-width:700px}
+.imprint-project h2{font-size:26px;margin-bottom:16px}
+@media(max-width:639px){.imprint-header .header-inner{gap:12px}.imprint-header .brand{width:144px}.imprint-header .button{padding:10px 12px;font-size:13px}.imprint-main{padding-block:36px 64px}.imprint-back{margin-bottom:26px}.imprint-intro{font-size:19px}.imprint-card{margin-top:32px;border-radius:12px}.imprint-operator{padding:26px 24px}.imprint-operator>p:last-child{font-size:16px}.imprint-details{grid-template-columns:1fr;gap:24px;padding:26px 24px}.imprint-details dd{font-size:18px}.imprint-project{margin-top:38px}.imprint-project p{font-size:17px}}

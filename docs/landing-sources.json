@@ -106,7 +106,7 @@
     "generator": "scripts/generate-brand.py",
     "editable_source": "docs/brand/logo-editable.svg",
     "font_license": "src/ontoreview_web/landing/assets/font-license.txt",
-    "geometry": "Uniform graph nodes with equal 7\u221a2 connection lengths, raised graph, document shifted left, review circle inset. Approximately 6.8 units of clear space at the nearest hexagon sides."
+    "geometry": "Uniform graph nodes with equal 7√2 connection lengths, raised graph, document shifted left, review circle inset. Approximately 6.8 units of clear space at the nearest hexagon sides."
   },
   "background_figures": {
     "type": "Original inline SVG line art",
@@ -128,9 +128,42 @@
     "graph_node_radius": 36,
     "graph_edge_length": 240,
     "graph_visible_edge_length": 168,
-    "opacity": "4.5\u20137.5%, quieter on mobile",
+    "opacity": "4.5–7.5%, quieter on mobile",
     "behavior": "Decorative SVGs at uniform opacity, no fades or masks, fitted vertically within sections. Hidden from assistive technology and excluded from pointer events.",
     "figure_count": 16,
     "stroke_width": 5
+  },
+  "imprint": {
+    "operator": "Open Knowledge Austria (OKAT)",
+    "details_source": "https://okat.at/imprint/",
+    "verified": "2026-12-04",
+    "path": "/imprint"
+  },
+  "team": {
+    "authors_source": "https://github.com/sensein/ontoreview#publication",
+    "verified": "2026-12-04",
+    "display_name": "Daniel Dobriy, explicitly confirmed by the author",
+    "profiles": [
+      "https://tekrajchhetri.com/",
+      "https://dobriy.net/",
+      "https://nandana.github.io/",
+      "https://mcgovern.mit.edu/profile/satrajit-ghosh/"
+    ],
+    "affiliations_sources": [
+      "https://tekrajchhetri.com/",
+      "https://www.wu.ac.at/dpkm/team/dobriy",
+      "https://nandana.github.io/",
+      "https://mcgovern.mit.edu/profile/satrajit-ghosh/"
+    ],
+    "affiliations_scope": "Project research affiliations: McGovern Institute at MIT, WU Vienna, IBM Research. IBM is text only as requested.",
+    "assets": {
+      "okat.svg": "https://okat.at/assets/brand/okat-landscape-colour.svg",
+      "tek-raj-chhetri.png": "https://cair-nepal.org/website-new-main/media/team/tekcrop.png",
+      "daniel-dobriy.jpg": "https://okat.at/assets/portraits/daniel-dobriy-8db22b38e59c.jpg",
+      "nandana-mihindukulasooriya.jpeg": "https://nandana.github.io/images/nandana.jpeg",
+      "satrajit-ghosh.jpg": "https://mcgovern.mit.edu/wp-content/uploads/2018/12/Satra_1920x1080.jpg",
+      "wu-vienna.svg": "https://www.wu.ac.at/_assets/de0bd22b253f971f734e077c88df6129/img/grunticon/icons.data.svg.css#icon-sitelogo-sm",
+      "mit.svg": "https://www.mit.edu/, official header SVG extracted with standalone black fill. Original path geometry preserved."
+    }
   }
 }

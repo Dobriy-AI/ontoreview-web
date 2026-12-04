@@ -116,3 +116,8 @@ summary { cursor: pointer; }
   #workspace, #workspace-options { border-color: ButtonText; }
   #workspace-options [aria-selected=true] { color: HighlightText; background: Highlight; }
 }
+
+.app-legal { display: inline-block; margin-top: 16px; color: var(--or-side-muted); font-size: 12px; text-underline-offset: 3px; }
+.app-legal:hover { color: var(--or-side-text, #fff); text-decoration: underline; }
+
+.app-legal + .app-legal { margin-left: 16px; }
