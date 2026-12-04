@@ -10,6 +10,13 @@ if (window.parent === window && !document.getElementById('featurehub-widget')) {
     const widget = document.getElementById('featurehub-widget')
     if (!widget?.shadowRoot) return
     widget.style.fontFamily = getComputedStyle(document.body).fontFamily
+    // The SDK's opener is inside a shadow root. Restore focus to the actual tab.
+    const panel = widget.shadowRoot.querySelector('dialog')
+    panel.addEventListener('close', () => {
+      if (!panel.open && !widget.shadowRoot.querySelector('.pick')) {
+        widget.shadowRoot.querySelector('.tab').focus()
+      }
+    })
     const theme = document.createElement('link')
     theme.rel = 'stylesheet'
     theme.href = '/assets/feedback.css'
