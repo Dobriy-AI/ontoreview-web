@@ -363,9 +363,17 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
     def upstream_logo():
         return Response(brand_asset("logo-dark.svg"), media_type="image/svg+xml")
 
-    @app.get("/presentation/favicon.svg", include_in_schema=False)
+    @app.api_route("/favicon.ico", methods=["GET", "HEAD"], include_in_schema=False)
+    def favicon():
+        return FileResponse(landing / "assets/favicon-20261204.ico", media_type="image/x-icon")
+
+    @app.api_route("/apple-touch-icon.png", methods=["GET", "HEAD"], include_in_schema=False)
+    def touch_icon():
+        return FileResponse(landing / "assets/apple-touch-icon-20261204.png")
+
+    @app.api_route("/presentation/favicon.svg", methods=["GET", "HEAD"], include_in_schema=False)
     def upstream_favicon():
-        return Response(brand_asset("favicon.svg"), media_type="image/svg+xml")
+        return FileResponse(landing / "assets/favicon-20261204.svg", media_type="image/svg+xml")
 
     @app.get("/presentation/icons/{name}.svg", include_in_schema=False)
     def upstream_icon(name: str):

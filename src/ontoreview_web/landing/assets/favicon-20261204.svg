@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="mark-title">
+  <title id="mark-title">OntoReview</title>
+  <defs>
+    <linearGradient id="brand-blue" x1="8" y1="8" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#139FF0"/>
+      <stop offset=".52" stop-color="#2F4FD8"/>
+      <stop offset="1" stop-color="#6144DF"/>
+    </linearGradient>
+  </defs>
+  <path d="M28 3.3a8 8 0 0 1 8 0l20 11.55a8 8 0 0 1 4 6.93v20.44a8 8 0 0 1-4 6.93L36 60.7a8 8 0 0 1-8 0L8 49.15a8 8 0 0 1-4-6.93V21.78a8 8 0 0 1 4-6.93Z" fill="url(#brand-blue)"/>
+  <g fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M30.5 14.8h10l7 7v9.7"/>
+    <path d="M40.5 14.8v7h7M33 25.8h8.5M35 30.5h3.5"/>
+  </g>
+  <g transform="translate(1.2 1.5)">
+    <path d="M20.1 24.5 13.1 31.5v9.899495M20.1 24.5l7 7v9.899495" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <g fill="#fff">
+      <circle cx="20.1" cy="24.5" r="2.3"/>
+      <circle cx="13.1" cy="31.5" r="2.3"/>
+      <circle cx="27.1" cy="31.5" r="2.3"/>
+      <circle cx="13.1" cy="41.399495" r="2.3"/>
+      <circle cx="27.1" cy="41.399495" r="2.3"/>
+    </g>
+  </g>
+  <circle cx="43.5" cy="41" r="6.5" fill="#fff"/>
+  <path d="m40.45 41 2.05 2.1 4.2-4.35" fill="none" stroke="#414DD6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
