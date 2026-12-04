@@ -73,9 +73,12 @@ def test_homepage_and_application_have_independent_routes_and_assets():
             response = client.get(origin + path)
             assert response.status_code == 200, path
             assert response.content, path
-    for route in ["/", "/app", "/about", "/imprint"]:
+    for route in ["/", "/app", "/about", "/imprint", "/privacy", "/auth"]:
         response = client.get(route)
         assert "data-featurehub-trigger" in response.text
+        assert 'src="/assets/analytics.js" defer' in response.text
+        assert 'href="/assets/analytics.css"' in response.text
+        assert "data-analytics-settings" in response.text
         assert 'src="/assets/feedback.js"' in response.text
         policy = response.headers["content-security-policy"]
         assert (
@@ -83,8 +86,11 @@ def test_homepage_and_application_have_independent_routes_and_assets():
             in policy
         )
         assert "script-src 'self' https://featurehub.dobriy.ai/widget.js;" in policy
-        assert "connect-src 'self' https://featurehub.dobriy.ai;" in policy
+        assert "connect-src 'self' https://featurehub.dobriy.ai https://matomo.dobriy.ai;" in policy
         assert "script-src 'self' 'unsafe-inline'" not in policy
+    assert client.get("/privacy/").status_code == 200
+    for asset in ["analytics.js", "analytics.css", "matomo.js"]:
+        assert client.get("/assets/" + asset).status_code == 200
     assert client.get("/assets/feedback.js").status_code == 200
     assert client.get("/assets/feedback.css").status_code == 200
     assert client.get("/assets/app.js").status_code == 200
