@@ -8,46 +8,41 @@
     @font-face { font-family: HK; src: url('../../src/ontoreview_web/landing/assets/hk-bold.otf'); font-weight: 700; }
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 1200px; height: 630px; }
-    body { font-family: HK, sans-serif; color: #f7f9ff; background: #101d35; overflow: hidden; }
-    .canvas { position: relative; width: 100%; height: 100%; padding: 48px 58px; background: #101d35; }
-    .brand { position: relative; z-index: 1; display: block; width: 270px; height: 70px; }
-    .copy { position: relative; z-index: 1; margin-top: 43px; }
-    h1 { font-size: 67px; font-weight: 700; line-height: 1.07; letter-spacing: -2.6px; margin: 0; }
-    h1 span { color: #bac9ff; }
-    .description { color: #c1ccdf; font-size: 23px; line-height: 1.45; margin: 25px 0 0; }
+    body { font-family: HK, sans-serif; color: #101d35; background: #f7f9ff; overflow: hidden; }
+    .canvas { position: relative; width: 100%; height: 100%; padding: 48px 58px; background: radial-gradient(ellipse at 85% 20%, #e8edff 0, transparent 56%), #f7f9ff; }
+    .brand { display: block; width: 248px; height: auto; }
+    .copy { position: relative; z-index: 1; margin-top: 45px; }
+    h1 { font-size: 66px; font-weight: 700; line-height: 1.07; letter-spacing: -2.6px; margin: 0; }
+    h1 span { color: #304fe0; }
+    .description { color: #54627d; font-size: 23px; line-height: 1.45; margin: 25px 0 0; }
     .footer { position: absolute; bottom: 45px; left: 60px; right: 60px; display: flex; align-items: center; justify-content: space-between; font-size: 21px; }
-    .domain { color: #fff; font-weight: 700; }
-    .open { color: #f1f5ff; font-size: 18px; }
-    .open span { display: inline-block; vertical-align: 1px; width: 8px; height: 8px; border-radius: 50%; background: #dcee84; margin-right: 9px; }
-    .visual-field { position: absolute; inset: 0 0 0 auto; width: 490px; background: #2f4fd8; border-radius: 120px 0 0 120px; }
-    .geometry { position: absolute; right: 143px; top: 22px; width: 336px; height: 112px; color: #7d93f1; }
-    .review { position: absolute; top: 146px; right: 120px; width: 382px; border: 1px solid #e8edff; border-radius: 20px; background: white; color: #101d35; box-shadow: 0 28px 60px #0a17493d; padding: 27px 28px 20px;  }
+    .domain { color: #304fe0; font-weight: 700; }
+    .open { color: #5a6780; font-size: 18px; }
+    .open span { display: inline-block; vertical-align: 1px; width: 8px; height: 8px; border-radius: 50%; background: #379d7c; margin-right: 9px; }
+    .geometry { position: absolute; right: 44px; top: 17px; width: 488px; height: 488px; color: #cdd7f9; }
+    .review { position: absolute; top: 137px; right: 101px; width: 382px; border: 1px solid #d5def2; border-radius: 20px; background: white; box-shadow: 0 22px 65px #263e8020; padding: 27px 28px 20px; transform: rotate(-3deg); }
     .review-label { color: #687895; font-size: 17px; margin: 0 0 7px; }
     .review h2 { margin: 0 0 22px; font-size: 29px; letter-spacing: -.8px; }
     .row { display: flex; align-items: center; gap: 14px; padding: 17px 0; border-top: 1px solid #e8edf7; font-size: 21px; }
     .check { display: grid; place-items: center; width: 29px; height: 29px; border-radius: 50%; background: #65dfa9; color: #103e2b; }
     .check svg { width: 16px; height: 16px; }
     .row small { margin-left: auto; font-size: 14px; color: #677593; }
-    .insight { position: absolute; z-index: 2; right: 120px; top: 491px; width: 382px; justify-content: center; display: flex; align-items: center; gap: 11px; background: #e8f56b; border: 1px solid #d5e25b;  border-radius: 13px; padding: 11px 20px; color: #101d35; font-size: 20px; font-weight: 700;  }
+    .insight { position: absolute; z-index: 2; right: 72px; top: 459px; display: flex; align-items: center; gap: 11px; background: #e8f56b; border: 1px solid #d5e25b; box-shadow: 0 10px 24px #2c442817; border-radius: 13px; padding: 11px 20px; color: #101d35; font-size: 20px; font-weight: 700; transform: rotate(2deg); }
     .insight-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #101d35; color: #e8f56b; }
     .insight-icon svg { width: 24px; height: 24px; }
   </style>
 </head>
 <body>
   <main class="canvas">
-    <img class="brand" src="../../src/ontoreview_web/landing/assets/logo-dark.svg" alt="OntoReview">
-    <div class="visual-field" aria-hidden="true"></div>
-    <svg class="geometry" viewBox="0 0 336 112" fill="none" aria-hidden="true">
-      <path d="M28 25h70l35 60.622H63L28 25Zm70 0h70l35 60.622h-70Zm70 0h70l35 60.622h-70Zm70 0h70l-35 60.622M63 85.622l35-60.622m35 60.622 35-60.622m35 60.622 35-60.622" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
-      <g fill="#2f4fd8" stroke="currentColor" stroke-width="3"><circle cx="28" cy="25" r="6"/><circle cx="98" cy="25" r="6"/><circle cx="168" cy="25" r="6"/><circle cx="238" cy="25" r="6"/><circle cx="308" cy="25" r="6"/><circle cx="63" cy="85.622" r="6"/><circle cx="133" cy="85.622" r="6"/><circle cx="203" cy="85.622" r="6"/><circle cx="273" cy="85.622" r="6"/></g>
-    </svg>
+    <img class="brand" src="../../src/ontoreview_web/landing/assets/logo-light.svg" alt="OntoReview">
+    <svg class="geometry" viewBox="0 0 480 480" fill="none" aria-hidden="true"><path d="M223 31a36 36 0 0 1 36 0l152 88a36 36 0 0 1 18 31v176a36 36 0 0 1-18 31l-152 88a36 36 0 0 1-36 0L71 357a36 36 0 0 1-18-31V150a36 36 0 0 1 18-31Z" stroke="currentColor" stroke-width="4"/><path d="M224 88a34 34 0 0 1 34 0l104 60a34 34 0 0 1 17 30v120a34 34 0 0 1-17 30l-104 60a34 34 0 0 1-34 0l-104-60a34 34 0 0 1-17-30V178a34 34 0 0 1 17-30Z" stroke="currentColor" stroke-width="3"/></svg>
     <div class="copy">
       <h1>A clearer view of<br><span>your ontologies<br>&amp; schemas.</span></h1>
       <p class="description">Understand quality. Explore connections.<br>Build with confidence.</p>
     </div>
     <div class="review" aria-label="Illustration of the OntoReview quality checks">
       <p class="review-label">ONTOLOGY QUALITY</p>
-      <h2>One clear picture.</h2>
+      <h2>Every detail. In focus.</h2>
       <div class="row"><span class="check"><svg viewBox="0 0 16 16" fill="none"><path d="m3 8 3.2 3.2L13 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Metadata <small>Review</small></div>
       <div class="row"><span class="check"><svg viewBox="0 0 16 16" fill="none"><path d="m3 8 3.2 3.2L13 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Structure <small>Understand</small></div>
       <div class="row"><span class="check"><svg viewBox="0 0 16 16" fill="none"><path d="m3 8 3.2 3.2L13 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Consistency <small>Improve</small></div>
