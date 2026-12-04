@@ -5,7 +5,6 @@ if (window.parent === window && !document.getElementById('featurehub-widget')) {
   script.dataset.app = 'ontoreview'
   script.dataset.label = 'Feedback'
   script.dataset.context = 'off'
-  script.dataset.captureStyles = 'inline'
   script.onload = () => {
     const widget = document.getElementById('featurehub-widget')
     if (!widget?.shadowRoot) return

@@ -113,7 +113,7 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
             "style-src 'self' 'unsafe-inline'; font-src 'self'; "
             "connect-src 'self' https://featurehub.dobriy.ai; "
             "img-src 'self' data: blob:; frame-src 'self' https://featurehub.dobriy.ai; "
-            "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+            "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         )
         return response
 
