@@ -8,6 +8,8 @@
   <link rel="stylesheet" href="/presentation/ontoreview.css">
   <link rel="stylesheet" href="/assets/app.css">
   <script src="/assets/app.js" type="module"></script>
+  <link rel="stylesheet" href="/assets/feedback.css">
+  <script src="/assets/feedback.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -55,7 +57,9 @@
           <button id="menu-toggle" class="or-button menu-toggle" aria-controls="navigation" aria-expanded="false">Menu</button>
           <div><h1 id="page-title">New build</h1><p id="page-subtitle">Pick an ontology, choose what to produce, run.</p></div>
         </div>
+        <div class="pagehead-actions"><a class="feedback-trigger" data-featurehub-trigger href="https://featurehub.dobriy.ai/embed/ontoreview" target="_blank" rel="noopener noreferrer" aria-label="Feedback"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-3 3V11.5A7.5 7.5 0 0 1 9.5 4h3A7.5 7.5 0 0 1 20 11.5Z"/><path d="M7 10h8M7 14h5"/></svg><span>Feedback</span></a>
         <button class="or-button primary" type="submit" form="upload-form" id="upload-button" disabled>Run checks</button>
+        </div>
       </header>
       <div class="or-body">
         <div id="feedback" class="or-notice" role="status" aria-live="polite"></div>

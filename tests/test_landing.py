@@ -30,7 +30,7 @@ def test_homepage_and_application_have_independent_routes_and_assets():
     for origin in settings.public_origins:
         homepage = client.get(origin + "/")
         assert homepage.status_code == 200
-        assert "A clearer view of your ontology" in homepage.text
+        assert "A clearer view of your ontologies &amp; schemas" in homepage.text
         assert 'href="/app"' in homepage.text
         assert 'href="/imprint"' in homepage.text
         assert 'href="/about"' in homepage.text
@@ -65,6 +65,17 @@ def test_homepage_and_application_have_independent_routes_and_assets():
             response = client.get(origin + path)
             assert response.status_code == 200, path
             assert response.content, path
+    for route in ["/", "/app", "/about", "/imprint"]:
+        response = client.get(route)
+        assert "data-featurehub-trigger" in response.text
+        assert 'src="/assets/feedback.js"' in response.text
+        policy = response.headers["content-security-policy"]
+        assert "frame-src https://featurehub.dobriy.ai;" in policy
+        assert "script-src 'self';" in policy
+        assert "style-src 'self';" in policy
+        assert "'unsafe-inline'" not in policy
+    assert client.get("/assets/feedback.js").status_code == 200
+    assert client.get("/assets/feedback.css").status_code == 200
     assert client.get("/assets/app.js").status_code == 200
     assert client.get("/landing/assets/not-present.svg").status_code == 404
     client.close()
