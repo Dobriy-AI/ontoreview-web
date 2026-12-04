@@ -105,11 +105,14 @@
 .intro-field .background-figure{top:26%;max-height:40%}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}.button:hover,.standard-logo:hover .standard-mark img{transform:none}}
 
-/* Hosting credit sits below the product identity in every public footer. */
-.footer-host{margin-top:28px;padding-top:22px;border-top:1px solid var(--line);max-width:290px}
-.footer-host p{font-size:14px;line-height:1.5;margin:0 0 12px}
+/* Product identity, hosting credit and navigation form distinct footer columns. */
+.footer-top{display:grid;grid-template-columns:1.15fr 1fr 1.65fr;align-items:start;gap:48px}
+.footer-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px;padding:0;max-width:none}
+.footer-top>.footer-host>p{font-size:14px;line-height:1.5;margin:5px 0 20px}
 .footer-host>a{display:inline-block}
 .footer-host img{width:172px;height:auto}
+@media(max-width:959px){.footer-top{grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px}.footer-links{grid-column:1/-1;gap:32px}}
+@media(max-width:639px){.footer-top{grid-template-columns:1fr;gap:32px}.footer-links{gap:24px;max-width:360px}.footer-top>.footer-host>p{margin-top:0}}
 
 /* Electric citron brings a warm, unexpected accent to the cobalt palette. */
 .proof-note{background:var(--accent);border-color:var(--accent-line);color:var(--navy)}
