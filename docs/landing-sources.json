@@ -6,7 +6,11 @@
     "primary": "#2F4FD8",
     "sidebar": "#0F1724",
     "surface": "#F4F6F8",
-    "ink": "#101828"
+    "ink": "#101828",
+    "accent": "#E8F56B",
+    "accent_soft": "#F6FAD0",
+    "accent_ink": "#3B451B",
+    "accent_line": "#D5E25B"
   },
   "brand_source": "https://ontoreview.net/presentation/ontoreview.css",
   "upstream": "https://github.com/sensein/ontoreview",
@@ -165,5 +169,6 @@
       "wu-vienna.svg": "https://www.wu.ac.at/_assets/de0bd22b253f971f734e077c88df6129/img/grunticon/icons.data.svg.css#icon-sitelogo-sm",
       "mit.svg": "https://www.mit.edu/, official header SVG extracted with standalone black fill. Original path geometry preserved."
     }
-  }
+  },
+  "accent_usage": "Electric citron is used for the hero proof badge, sample assessment label, dark-section eyebrow and final hosted-service button."
 }
