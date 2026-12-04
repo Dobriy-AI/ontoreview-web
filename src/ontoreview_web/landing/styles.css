@@ -122,3 +122,6 @@
 .quality-copy .section-label{color:var(--accent)}
 .start-online .button-light{background:var(--accent);border-color:var(--accent);color:var(--navy)}
 .start-online .button-light:hover{background:#f0fa95;border-color:#f0fa95;color:var(--navy);box-shadow:0 6px 20px #0f172420}
+
+/* Keep the schema phrase together when the headline wraps. */
+.hero-phrase{white-space:nowrap}
