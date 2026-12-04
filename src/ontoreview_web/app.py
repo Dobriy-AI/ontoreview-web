@@ -187,7 +187,7 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
         except (OAuthError, JoseError, httpx.HTTPError, KeyError, ValueError):
             raise HTTPException(401, "Sign-in could not be verified. Please start again.") from None
         request.session.clear()
-        response = RedirectResponse("/", status_code=303)
+        response = RedirectResponse("/app", status_code=303)
         response.set_cookie(
             COOKIE,
             value,
@@ -346,6 +346,8 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
 
     assets = Path(__file__).with_name("static")
     app.mount("/assets", StaticFiles(directory=assets), name="assets")
+    landing = Path(__file__).with_name("landing")
+    app.mount("/landing", StaticFiles(directory=landing), name="landing")
 
     @app.get("/presentation/ontoreview.css", include_in_schema=False)
     def upstream_css():
@@ -368,6 +370,11 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
 
     @app.get("/", include_in_schema=False)
     def index():
+        return FileResponse(landing / "index.html")
+
+    @app.get("/app", include_in_schema=False)
+    @app.get("/app/", include_in_schema=False)
+    def application():
         return FileResponse(assets / "index.html")
 
     return app

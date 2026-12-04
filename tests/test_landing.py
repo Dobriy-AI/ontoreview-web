@@ -1,0 +1,52 @@
+"""Public homepage and application routes keep their assets separate."""
+
+from html.parser import HTMLParser
+
+from fastapi.testclient import TestClient
+
+from ontoreview_web.app import create_app
+from ontoreview_web.settings import Settings
+
+
+class AssetLinks(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.paths = set()
+
+    def handle_starttag(self, tag, attrs):
+        for name, value in attrs:
+            if name in {"src", "href", "data-image"} and value.startswith("/landing/"):
+                self.paths.add(value)
+
+
+def test_homepage_and_application_have_independent_routes_and_assets():
+    settings = Settings(
+        database_url="postgresql://unused:unused@localhost/unused",
+        session_secret="public-page-test-secret-" * 3,
+        public_origins=["https://ontoreview.net", "https://ontoreview.org"],
+    )
+    # Public static routes do not need a database or lifespan startup.
+    client = TestClient(create_app(settings), base_url="https://ontoreview.net")
+    for origin in settings.public_origins:
+        homepage = client.get(origin + "/")
+        assert homepage.status_code == 200
+        assert "A clearer view of your ontology" in homepage.text
+        assert 'href="/app"' in homepage.text
+        assert 'href="https://github.com/sensein/ontoreview"' in homepage.text
+        assert "script-src 'self'" in homepage.headers["content-security-policy"]
+        for route in ["/app", "/app/"]:
+            application = client.get(origin + route)
+            assert application.status_code == 200
+            assert 'id="ontology"' in application.text
+            assert 'src="/assets/app.js"' in application.text
+            assert "Docs, review and fixes" not in application.text
+        links = AssetLinks()
+        links.feed(homepage.text)
+        assert len(links.paths) >= 12
+        for path in links.paths:
+            response = client.get(origin + path)
+            assert response.status_code == 200, path
+            assert response.content, path
+    assert client.get("/assets/app.js").status_code == 200
+    assert client.get("/landing/assets/not-present.svg").status_code == 404
+    client.close()

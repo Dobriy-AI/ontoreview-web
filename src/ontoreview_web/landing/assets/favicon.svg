@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>OntoReview</title><defs>
+    <linearGradient id="brand-blue" x1="8" y1="8" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#139FF0"/>
+      <stop offset=".52" stop-color="#2F4FD8"/>
+      <stop offset="1" stop-color="#6144DF"/>
+    </linearGradient>
+  </defs><path d="M28 3.3a8 8 0 0 1 8 0l20 11.55a8 8 0 0 1 4 6.93v20.44a8 8 0 0 1-4 6.93L36 60.7a8 8 0 0 1-8 0L8 49.15a8 8 0 0 1-4-6.93V21.78a8 8 0 0 1 4-6.93Z" fill="url(#brand-blue)"/>
+  <path d="m27 19-12 17 12 13m0-30 20 17" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#fff"><circle cx="27" cy="19" r="5"/><circle cx="15" cy="36" r="4.5"/><circle cx="27" cy="49" r="4.5"/><circle cx="46" cy="38" r="10"/></g>
+  <path d="m41.5 38 3 3 6-6.5" fill="none" stroke="#414DD6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

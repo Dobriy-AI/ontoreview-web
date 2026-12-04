@@ -1,0 +1,26 @@
+OntoReview brand assets and local toolkit screenshots
+Source: https://github.com/sensein/ontoreview
+Licence: see ontoreview-license.txt
+
+Hosted quality screenshot
+Source: OntoReview Web, saved FOAF assessment from 28 November 2026.
+
+HK Grotesk fonts
+Original designer: Alfredo Marco Pradil
+Supplied by the referenced template site, https://okat.at
+Licence: see font-license.txt
+
+The page uses original HTML, CSS and JavaScript inspired by the layout,
+typography and section pacing of https://okat.at.
+
+Standards logos
+W3C RDF, OWL and SKOS technology buttons, original SVGs.
+Source and usage: https://www.w3.org/2007/10/sw-logos.html
+LinkML logo: https://linkml.io/uploads/linkml-logo_color.png
+RDF Schema is represented by the RDF mark with an explicit caption.
+
+Logo refinement for the OntoReview homepage
+Adapted from the original OntoReview brand mark.
+Wordmark outlined from HK Grotesk, see font-license.txt.
+Editable source: docs/brand/logo-editable.svg
+Generator: scripts/generate-brand.py

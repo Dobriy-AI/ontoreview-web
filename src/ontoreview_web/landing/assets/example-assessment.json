@@ -1,0 +1,199 @@
+{
+  "schema": "ontoreview.evaluation/1",
+  "tool": {
+    "name": "OntoReview",
+    "version": "1.0.5"
+  },
+  "started_at": "2026-11-28T01:32:53+00:00",
+  "finished_at": "2026-11-28T01:32:58+00:00",
+  "ontology": {
+    "iri": "https://example.org/ontology/",
+    "title": null,
+    "version": null,
+    "version_iri": null,
+    "license": null,
+    "terms": 2
+  },
+  "evaluations": {
+    "rules": {
+      "title": "Built-in rules",
+      "status": "ran",
+      "rules": 26,
+      "findings": 10,
+      "scope": "26 built-in rules."
+    },
+    "robot": {
+      "title": "ROBOT report",
+      "status": "ran",
+      "findings": 5,
+      "scope": "ROBOT 1.9.11 standard report. Uploaded axioms only, 90-second limit."
+    },
+    "reasoner": {
+      "title": "Logical consistency",
+      "status": "ran",
+      "findings": 0,
+      "scope": "HermiT via ROBOT 1.9.11. Uploaded axioms only, 90-second limit."
+    },
+    "iri": {
+      "title": "IRI checks",
+      "status": "ran",
+      "findings": 0,
+      "scope": "IRI syntax, ontology headers and bundled vocabulary lookups. Online resolution is disabled."
+    },
+    "ontocheck": {
+      "title": "OntoCheck",
+      "status": "ran",
+      "findings": 5,
+      "scope": "Local labeling, structural and naming metrics. Endpoint checks and class search are not configured."
+    },
+    "oops": {
+      "title": "OOPS!",
+      "status": "off",
+      "scope": "External ontology submission is not enabled.",
+      "reason": "External ontology submission is not enabled."
+    },
+    "cdi": {
+      "title": "Cross-domain interoperability",
+      "status": "off",
+      "scope": "Full CDI needs a generality model. Reference alignment is available in Interoperability.",
+      "reason": "Full CDI needs a generality model. Reference alignment is available in Interoperability."
+    },
+    "si": {
+      "title": "Scientific interoperability",
+      "status": "off",
+      "scope": "Scientific interoperability needs domain models and reference data that are not configured.",
+      "reason": "Scientific interoperability needs domain models and reference data that are not configured."
+    }
+  },
+  "summary": {
+    "distinct_issues": 7,
+    "raw_findings": 20,
+    "by_severity": {
+      "error": 4,
+      "warning": 2,
+      "info": 1
+    },
+    "reported_by_several_checks": 5,
+    "consistent": true,
+    "scores": [],
+    "failed": []
+  },
+  "issues": [
+    {
+      "key": "OB010",
+      "title": "Term without a label",
+      "severity": "error",
+      "elements": [
+        "https://example.org/ontology/Document",
+        "https://example.org/ontology/Report"
+      ],
+      "found_by": [
+        "OntoReview",
+        "OntoCheck",
+        "ROBOT"
+      ],
+      "anchors": [
+        "quality-builtin",
+        "quality-ontocheck",
+        "quality-robot"
+      ]
+    },
+    {
+      "key": "OB003",
+      "title": "No license declared",
+      "severity": "error",
+      "elements": [
+        "https://example.org/ontology/"
+      ],
+      "found_by": [
+        "OntoReview",
+        "OntoCheck",
+        "ROBOT"
+      ],
+      "anchors": [
+        "quality-builtin",
+        "quality-ontocheck",
+        "quality-robot"
+      ]
+    },
+    {
+      "key": "OB002",
+      "title": "Ontology has no description",
+      "severity": "error",
+      "elements": [
+        "https://example.org/ontology/"
+      ],
+      "found_by": [
+        "OntoReview",
+        "ROBOT"
+      ],
+      "anchors": [
+        "quality-builtin",
+        "quality-robot"
+      ]
+    },
+    {
+      "key": "OB001",
+      "title": "Ontology has no title",
+      "severity": "error",
+      "elements": [
+        "https://example.org/ontology/"
+      ],
+      "found_by": [
+        "OntoReview",
+        "ROBOT"
+      ],
+      "anchors": [
+        "quality-builtin",
+        "quality-robot"
+      ]
+    },
+    {
+      "key": "OB011",
+      "title": "Term without a definition",
+      "severity": "warning",
+      "elements": [
+        "https://example.org/ontology/Document",
+        "https://example.org/ontology/Report"
+      ],
+      "found_by": [
+        "OntoReview",
+        "OntoCheck",
+        "ROBOT"
+      ],
+      "anchors": [
+        "quality-builtin",
+        "quality-ontocheck",
+        "quality-robot"
+      ]
+    },
+    {
+      "key": "OB005",
+      "title": "No creators",
+      "severity": "warning",
+      "elements": [],
+      "found_by": [
+        "OntoReview"
+      ],
+      "anchors": [
+        "quality-builtin"
+      ]
+    },
+    {
+      "key": "OB004",
+      "title": "No version information",
+      "severity": "info",
+      "elements": [],
+      "found_by": [
+        "OntoReview"
+      ],
+      "anchors": [
+        "quality-builtin"
+      ]
+    }
+  ],
+  "source": {
+    "name": "example.ttl",
+    "sha256": "9cc215bcc9df15694c027c33bade28ba99a791f434f59bc1f39fdf7ee0998ef1"
+  }
+}

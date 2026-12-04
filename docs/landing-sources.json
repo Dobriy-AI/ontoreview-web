@@ -1,0 +1,136 @@
+{
+  "created": "2026-12-04",
+  "purpose": "Public OntoReview homepage with the hosted application at /app.",
+  "design_reference": "https://okat.at/",
+  "brand_tokens": {
+    "primary": "#2F4FD8",
+    "sidebar": "#0F1724",
+    "surface": "#F4F6F8",
+    "ink": "#101828"
+  },
+  "brand_source": "https://ontoreview.net/presentation/ontoreview.css",
+  "upstream": "https://github.com/sensein/ontoreview",
+  "hosted_source": "https://github.com/Dobriy-AI/ontoreview-web",
+  "hosted_commit": "241939f589dd2b7a4f9c993a526e6e29a37c2857",
+  "hosted_engine": "1.0.5",
+  "content_boundaries": {
+    "hosted": [
+      "quality assessment",
+      "five evaluator families",
+      "comparison",
+      "reference alignment",
+      "private workspaces",
+      "history",
+      "downloads"
+    ],
+    "local_toolkit": [
+      "repair",
+      "AI suggestions with human acceptance",
+      "documentation",
+      "Python API",
+      "CLI"
+    ],
+    "not_claimed_for_hosted": [
+      "OOPS!",
+      "full CDI/SI",
+      "repairs",
+      "documentation generation"
+    ]
+  },
+  "assets": {
+    "quality.png": "Existing live FOAF assessment screenshot from 2026-11-28",
+    "repair.png": "Upstream ui_assets/help/fixes-ai.png",
+    "documentation.png": "Upstream guide/images/docs-overview.png",
+    "compare.png": "Upstream ui_assets/help/compare-report.png",
+    "example-assessment.json": "Sanitized metadata and results from a real local fixture assessment on 2026-11-28",
+    "fonts": "HK Grotesk, same family as okat.at, locally served"
+  },
+  "structure": [
+    "Product promise and real report",
+    "Three-step hosted workflow",
+    "Five check families",
+    "Interactive saved report",
+    "Local toolkit showcase",
+    "Open source and ownership",
+    "Hosted and local calls to action",
+    "FAQ"
+  ],
+  "standards_logos": {
+    "rdf.svg": "https://www.w3.org/Icons/SW/Buttons/sw-rdf-blue-v.svg",
+    "owl.svg": "https://www.w3.org/Icons/SW/Buttons/sw-owl-blue-v.svg",
+    "skos.svg": "https://www.w3.org/Icons/SW/Buttons/sw-skos-green-v.svg",
+    "linkml.png": "https://linkml.io/uploads/linkml-logo_color.png",
+    "rdfs_note": "W3C does not list a separate RDFS technology button. The official RDF mark is paired with an RDF Schema caption and links to the RDF Schema specification."
+  },
+  "check_references": {
+    "ROBOT": {
+      "title": "ROBOT: A Tool for Automating Ontology Workflows",
+      "citation": "Jackson et al., 2019",
+      "url": "https://doi.org/10.1186/s12859-019-3002-3",
+      "verified_against": [
+        "https://robot.obolibrary.org/",
+        "https://api.crossref.org/works/10.1186/s12859-019-3002-3"
+      ]
+    },
+    "HermiT": {
+      "title": "HermiT: An OWL 2 Reasoner",
+      "citation": "Glimm et al., 2014",
+      "url": "https://doi.org/10.1007/s10817-014-9305-1",
+      "verified_against": [
+        "https://www.cs.ox.ac.uk/people/ian.horrocks/Publications/horrocks2014_bib.html",
+        "https://api.crossref.org/works/10.1007/s10817-014-9305-1"
+      ]
+    },
+    "OntoCheck": {
+      "title": "OntoCheck: Query-Driven Ontology Assessments for Scientific Domain Applications",
+      "authors": "Kundu et al.",
+      "url": "https://cwru-sdle.github.io/OntoCheck/",
+      "label": "Research overview",
+      "note": "The CWRU Python package used by OntoReview. The official project Paper link is a placeholder (#), marked submitted to ISWC 2026 Resources Track. Link to the public research overview without implying a published paper. This is not the 2012 Protege OntoCheck plugin."
+    },
+    "native_checks_note": "No verified published paper identified for the native built-in rules or IRI checks. Do not assign unrelated tool papers to these rows."
+  },
+  "logo_refinement": {
+    "date": "2026-12-04",
+    "scope": "Public homepage and shared application logo",
+    "basis": "Original OntoReview blue hexagon, ontology nodes, document and check motifs",
+    "changes": [
+      "Refined rounded hexagon and cobalt gradient",
+      "Reduced ontology diagram to five nodes with more spacing",
+      "Consistent icon strokes and inset review check",
+      "HK Grotesk bold wordmark with shaped kerning, vertically centered beside the mark",
+      "Subtitle removed from the logo and accessible descriptions at the user's request",
+      "Outlined self-contained SVGs for light and dark backgrounds",
+      "Simplified favicon for small browser sizes"
+    ],
+    "generator": "scripts/generate-brand.py",
+    "editable_source": "docs/brand/logo-editable.svg",
+    "font_license": "src/ontoreview_web/landing/assets/font-license.txt",
+    "geometry": "Uniform graph nodes with equal 7\u221a2 connection lengths, raised graph, document shifted left, review circle inset. Approximately 6.8 units of clear space at the nearest hexagon sides."
+  },
+  "background_figures": {
+    "type": "Original inline SVG line art",
+    "sections": [
+      "Hero",
+      "Workflow",
+      "Quality checks",
+      "Interactive report",
+      "Local toolkit",
+      "Open source",
+      "Get started",
+      "FAQ"
+    ],
+    "motifs": [
+      "Uniform ontology graph",
+      "Rounded hexagon",
+      "Document outline"
+    ],
+    "graph_node_radius": 36,
+    "graph_edge_length": 240,
+    "graph_visible_edge_length": 168,
+    "opacity": "4.5\u20137.5%, quieter on mobile",
+    "behavior": "Decorative SVGs at uniform opacity, no fades or masks, fitted vertically within sections. Hidden from assistive technology and excluded from pointer events.",
+    "figure_count": 16,
+    "stroke_width": 5
+  }
+}

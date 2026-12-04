@@ -4,7 +4,7 @@ A web service companion to [OntoReview](https://github.com/sensein/ontoreview), 
 
 The service supports Keycloak sign-in, personal and existing organisation workspaces, private S3 uploads, isolated assessment workers and persistent history. Upload a Turtle or RDF/XML ontology and review readable quality findings, affected terms and check coverage. Compare saved versions, assess alignment with a reference ontology, browse terms and download the results. Quality assessment runs built-in rules, local OntoCheck metrics, offline IRI checks, ROBOT reports and HermiT reasoning.
 
-Available at [ontoreview.net](https://ontoreview.net) and [ontoreview.org](https://ontoreview.org). Both addresses use the same service and data. The interface retains OntoReview's original design.
+Available at [ontoreview.net](https://ontoreview.net) and [ontoreview.org](https://ontoreview.org). Both addresses serve the public homepage at `/` and the application at `/app`, sharing the same service and data. Existing application hash bookmarks redirect to `/app`. Sign-in returns to the application, while signing out returns to the homepage.
 
 ## Repository boundary
 
@@ -33,9 +33,9 @@ uv run --locked ontoreview-web --env-file /private/path/service.env migrate
 uv run --locked ontoreview-web --env-file /private/path/service.env serve --port 4199
 ```
 
-Open **http://127.0.0.1:4199/**. Migrations are explicit and are not run by starting the server. Configure a dedicated Keycloak client and private S3 bucket to exercise login and uploads. See [configuration and architecture](docs/architecture.md).
+Open **http://127.0.0.1:4199/** for the homepage or **http://127.0.0.1:4199/app** for the application. Migrations are explicit and are not run by starting the server. Configure a dedicated Keycloak client and private S3 bucket to exercise login and uploads. See [configuration and architecture](docs/architecture.md).
 
-Preserve OntoReview’s original interface design. The web shell reads the original stylesheet, logo and navigation icons directly from the pinned upstream package. Add organisation selection at the top left and the account control below Environment. Do not apply Dobriy AI branding or a replacement theme. All navigation sections have hosted views. Check coverage and interoperability results state which evaluators and scores actually ran.
+Preserve OntoReview’s original interface design. The web shell reads the original stylesheet and navigation icons directly from the pinned upstream package. The refined OntoReview logo is shared with the homepage. Add organisation selection at the top left and the account control below Environment. Do not apply Dobriy AI branding or a replacement theme. All navigation sections have hosted views. Check coverage and interoperability results state which evaluators and scores actually ran.
 
 ## Test
 
@@ -66,6 +66,7 @@ CI runs the full suite against PostgreSQL on both supported Python versions. Ide
 | Module | Purpose |
 | --- | --- |
 | `app.py`, `static/` | HTTP access checks and browser interface |
+| `landing/` | Public marketing page, original project links and locally served assets |
 | `presentation.py` | Upstream stylesheet and brand assets, without starting the local UI |
 | `identity.py` | Native Keycloak organisation membership adapter |
 | `database.py`, `migrations/` | Persistence, quotas and atomic queue transitions |
