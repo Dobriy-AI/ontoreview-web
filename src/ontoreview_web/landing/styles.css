@@ -185,6 +185,6 @@
 @media(max-width:639px){.community-section{padding-block:56px}.community-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.community-logo{padding:20px 14px;min-height:112px}.community-logo img{height:46px}.community-tu img{width:42px;height:42px}.community-schoolground img{width:32px;height:32px}.community-name,.schoolground-wordmark{font-size:13px}.dobriy-wordmark{font-size:24px}.community-group{gap:16px;padding-right:16px}.community-group .community-logo{width:170px}.community-stripe-heading{gap:12px}.community-stripe-heading p{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.community-track{animation:none}.community-marquee{overflow-x:auto}.community-group[aria-hidden=true]{display:none}.stripe-toggle{display:none}}
 
-.hero-video-external{position:absolute;left:50%;transform:translateX(-50%);color:var(--blue);font-weight:700;font-size:12px;white-space:nowrap}
+.hero-video-external{justify-self:center;color:var(--blue);font-weight:700;font-size:12px;white-space:nowrap}
 .hero-video-external[hidden],.window-title[hidden]{display:none}
-@media(max-width:639px){.hero-video-external{position:static;transform:none;font-size:11px}}
+@media(max-width:639px){.hero-video-external{justify-self:start;font-size:11px}.window-bar:has(.hero-video-external:not([hidden])) .window-controls{display:none}}
