@@ -5,25 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#2f4fd8">
   <meta name="description" content="Understand and improve your ontology with OntoReview. Review quality, compare versions and explore alignment online, or use the open-source toolkit for repair and documentation.">
-  <title>OntoReview | A clearer view of your ontology</title>
+  <title>OntoReview | A clearer view of your ontologies &amp; schemas</title>
   <link rel="icon" href="/landing/assets/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/landing/assets/hk-regular.otf" as="font" type="font/otf" crossorigin>
   <link rel="preload" href="/landing/assets/hk-bold.otf" as="font" type="font/otf" crossorigin>
   <link rel="stylesheet" href="/landing/styles.css">
   <script src="/landing/app.js" defer></script>
+  <link rel="stylesheet" href="/assets/feedback.css">
+  <script src="/assets/feedback.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="header">
     <div class="container header-inner">
       <a href="#" class="brand" aria-label="OntoReview home"><img src="/landing/assets/logo-light.svg" width="216" height="56" alt="OntoReview"></a>
+      <a class="feedback-trigger" data-featurehub-trigger href="https://featurehub.dobriy.ai/embed/ontoreview" target="_blank" rel="noopener noreferrer" aria-label="Feedback"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-3 3V11.5A7.5 7.5 0 0 1 9.5 4h3A7.5 7.5 0 0 1 20 11.5Z"/><path d="M7 10h8M7 14h5"/></svg><span>Feedback</span></a>
       <button class="menu-toggle" aria-label="Open navigation" aria-controls="navigation" aria-expanded="false"><span></span><span></span></button>
       <nav id="navigation" aria-label="Main navigation">
         <a href="#workflow">How it works</a>
         <a href="#checks">Quality checks</a>
         <a href="/about">About</a>
         <a href="https://github.com/sensein/ontoreview/tree/main/guide">Documentation</a>
-        <a class="button button-small" href="/app">Open OntoReview</a>
+        <a class="button button-small" href="/app">Use OntoReview</a>
       </nav>
     </div>
   </header>
@@ -37,7 +40,7 @@
       </div>
       <section class="hero container" aria-labelledby="hero-title">
         <a class="source-tag" href="https://github.com/sensein/ontoreview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16"/></svg>An open-source ontology workbench</a>
-        <h1 id="hero-title">A clearer view of<br> <span>your ontology.</span></h1>
+        <h1 id="hero-title">A clearer view of<br> <span>your ontologies <span class="hero-phrase">&amp; schemas</span></span></h1>
         <p class="hero-description">Find quality issues, understand what changed, and see how your ontology connects to others. All in one place.</p>
         <div class="hero-actions">
           <a class="button" href="/app">Review your ontology</a>
@@ -212,7 +215,7 @@
       <div class="container start-inner">
         <div class="start-heading"><img src="/landing/assets/icon.svg" width="62" height="62" alt="" loading="lazy"><h2 id="start-title">Get to know your<br> ontology better.</h2><p>Start in your browser, or bring the toolkit into your own environment.</p></div>
         <div class="start-options">
-          <article class="start-online"><span class="option-label">In your browser</span><h3>Your next review<br> starts here.</h3><p><span class="start-description-line">Review quality and compare</span> <span class="start-description-line">versions in your browser.</span></p><a class="button button-light" href="/app">Open OntoReview</a><span class="option-note">Turtle and RDF/XML uploads, up to 10 MB.</span></article>
+          <article class="start-online"><span class="option-label">In your browser</span><h3>Your next review<br> starts here.</h3><p><span class="start-description-line">Review quality and compare</span> <span class="start-description-line">versions in your browser.</span></p><a class="button button-light" href="/app">Use OntoReview</a><span class="option-note">Turtle and RDF/XML uploads, up to 10 MB.</span></article>
           <article class="start-local"><span class="option-label">On your machine</span><h3>The full toolkit,<br> in your hands.</h3><p><span class="start-description-line">Repair, document and use AI</span> <span class="start-description-line">in your local workflow.</span></p><div class="install-command"><code id="install-command">pip install "ontoreview[ui]"</code><button type="button" id="copy-command" aria-label="Copy installation command"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></button></div><div class="local-bottom"><a href="https://github.com/sensein/ontoreview#quick-start">Read the setup guide</a><span id="copy-status" role="status" aria-live="polite"></span></div></article>
         </div>
       </div>
@@ -234,7 +237,7 @@
     </div>
   </main>
 
-  <footer class="footer"><div class="container"><div class="footer-top"><div><a class="brand" href="#" aria-label="OntoReview home"><img src="/landing/assets/logo-light.svg" width="216" height="56" alt="OntoReview"></a><p>A clearer view of the knowledge<br> you are building.</p><div class="footer-host"><p>Hosted by Open Knowledge Austria</p><a href="https://okat.at/" aria-label="Open Knowledge Austria website"><img src="/landing/assets/okat.svg" width="584" height="166" alt="Open Knowledge Austria" loading="lazy"></a></div></div><div class="footer-links"><div><h2>Explore</h2><a href="/about">About &amp; team</a><a href="#workflow">How it works</a><a href="#checks">Quality checks</a><a href="/app">Web application</a></div><div><h2>Build with us</h2><a href="https://github.com/sensein/ontoreview">Source code</a><a href="https://github.com/sensein/ontoreview/tree/main/guide">Documentation</a><a href="https://github.com/sensein/ontoreview/issues">Issues & contributions</a></div></div></div><div class="footer-bottom"><span>OntoReview, an open-source research tool.</span><a href="/imprint">Imprint</a><a href="https://github.com/sensein/ontoreview/blob/main/LICENSE">MIT licence</a><a href="https://github.com/sensein/ontoreview">OntoReview on GitHub</a></div></div></footer>
+  <footer class="footer"><div class="container"><div class="footer-top"><div><a class="brand" href="#" aria-label="OntoReview home"><img src="/landing/assets/logo-light.svg" width="216" height="56" alt="OntoReview"></a><p>A clearer view of the knowledge<br> you are building.</p></div><div class="footer-host"><p>Hosted by Open Knowledge Austria</p><a href="https://okat.at/" aria-label="Open Knowledge Austria website"><img src="/landing/assets/okat.svg" width="584" height="166" alt="Open Knowledge Austria" loading="lazy"></a></div><div class="footer-links"><div><h2>Explore</h2><a href="/about">About &amp; team</a><a href="#workflow">How it works</a><a href="#checks">Quality checks</a><a href="/app">Web application</a></div><div><h2>Build with us</h2><a href="https://github.com/sensein/ontoreview">Source code</a><a href="https://github.com/sensein/ontoreview/tree/main/guide">Documentation</a><a href="https://github.com/sensein/ontoreview/issues">Issues & contributions</a></div></div></div><div class="footer-bottom"><span>OntoReview, an open-source research tool.</span><a href="/imprint">Imprint</a><a href="https://github.com/sensein/ontoreview/blob/main/LICENSE">MIT licence</a><a href="https://github.com/sensein/ontoreview">OntoReview on GitHub</a></div></div></footer>
 
   <dialog id="image-dialog" aria-labelledby="image-dialog-caption"><div class="dialog-toolbar"><p id="image-dialog-caption"></p><button id="close-dialog" type="button" aria-label="Close screenshot">Close <span aria-hidden="true">×</span></button></div><div class="dialog-image-scroll"><img id="dialog-image" alt=""></div></dialog>
 </body>

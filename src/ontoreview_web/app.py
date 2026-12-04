@@ -108,7 +108,9 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+            "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; "
+            "img-src 'self' data:; frame-src https://featurehub.dobriy.ai; "
+            "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
         )
         return response
 
