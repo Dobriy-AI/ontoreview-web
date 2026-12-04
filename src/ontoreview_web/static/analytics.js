@@ -240,6 +240,10 @@
     const path = target.getAttribute('href')
     return path === '/app' ? 'use-ontoreview' : path === '/auth/login' ? 'sign-in' : path === '/auth/register' ? 'register' : path === '/auth' ? 'account-entry' : null
   }
+  function safeLinkOrigin(url) {
+    return url.origin === location.origin || !pageCategory()?.startsWith('/app/') ||
+      ['github.com', 'www.youtube.com', 'okat.at', 'featurehub.dobriy.ai'].includes(url.hostname)
+  }
   function click(event) {
     const target = event.target.closest?.('a,button,summary,[role="tab"]')
     if (!target) return
@@ -258,11 +262,11 @@
         tracker.trackLink(location.origin + '/download/' + download[1], 'download')
       } else if (target.hasAttribute('download') || /\.(pdf|zip|csv|json|ttl|rdf|owl)$/i.test(url.pathname)) {
         emit('Download', 'public-download', region(target))
-        tracker.trackLink(url.origin + '/download', 'download')
+        if (safeLinkOrigin(url)) tracker.trackLink(url.origin + '/download', 'download')
       } else if (url.origin !== location.origin) {
         emit('Navigation', 'external', url.hostname === 'www.youtube.com' ? 'youtube' : url.hostname === 'github.com' ? 'github' : 'external')
         // App reports can contain user-supplied ontology IRIs. Never expose them.
-        if (!pageCategory()?.startsWith('/app/') || ['github.com', 'www.youtube.com', 'okat.at', 'featurehub.dobriy.ai'].includes(url.hostname)) tracker.trackLink(url.origin + '/', 'link')
+        if (safeLinkOrigin(url)) tracker.trackLink(url.origin + '/', 'link')
       } else if (SECTIONS.has(url.hash.slice(1))) emit('Navigation', 'section', url.hash.slice(1))
     } else if (target.matches('summary')) emit('Control', 'disclosure', pageCategory()?.startsWith('/app/') ? 'report' : 'website')
   }

@@ -127,7 +127,7 @@ for (const browserType of [chromium, webkit].filter(b => !process.env.TEST_BROWS
   await page.locator('a').filter({hasText:'JSON result'}).click()
   try { await wait(()=>requests.some(p=>p.get('download')==='https://ontoreview.net/download/result'),'generic download') } catch(error) { console.log('download diagnostics',errors,requests.slice(-12).map(p=>p.toString()),page.url()); throw error }
   await page.evaluate(()=>{
-    const a=document.createElement('a');a.textContent='External term';a.href='https://private-ontology.example/secret';a.id='private-term';a.target='_blank';document.body.append(a)
+    const a=document.createElement('a');a.textContent='External term';a.href='https://private-ontology.example/secret.pdf';a.id='private-term';a.target='_blank';document.body.append(a)
   })
   await page.locator('#private-term').click()
   await page.evaluate(()=>window.OntoReviewAnalytics.track('form-error','validation'))
