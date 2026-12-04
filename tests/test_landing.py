@@ -33,6 +33,8 @@ def test_homepage_and_application_have_independent_routes_and_assets():
         assert "A clearer view of your ontology" in homepage.text
         assert 'href="/app"' in homepage.text
         assert 'href="/imprint"' in homepage.text
+        assert 'href="/about"' in homepage.text
+        assert "Hosted by Open Knowledge Austria" in homepage.text
         assert 'href="https://github.com/sensein/ontoreview"' in homepage.text
         assert "script-src 'self'" in homepage.headers["content-security-policy"]
         for route in ["/app", "/app/"]:
@@ -47,7 +49,15 @@ def test_homepage_and_application_have_independent_routes_and_assets():
             assert "Open Knowledge Austria" in imprint.text
             assert 'href="mailto:office@okat.at"' in imprint.text
         assert 'href="/imprint"' in application.text
+        assert 'href="/about"' in application.text
+        for route in ["/about", "/about/"]:
+            about = client.get(origin + route)
+            assert about.status_code == 200
+            assert "Daniel Dobriy" in about.text
+            assert "IBM Research" in about.text
+            assert 'href="https://github.com/sensein/ontoreview"' in about.text
         links = AssetLinks()
+        links.feed(about.text)
         links.feed(imprint.text)
         links.feed(homepage.text)
         assert len(links.paths) >= 12

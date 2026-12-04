@@ -104,3 +104,9 @@
 .section-art .background-figure{width:auto;max-height:70%;top:50%;bottom:auto;translate:0 -50%}
 .intro-field .background-figure{top:26%;max-height:40%}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}.button:hover,.standard-logo:hover .standard-mark img{transform:none}}
+
+/* Hosting credit sits below the product identity in every public footer. */
+.footer-host{margin-top:28px;padding-top:22px;border-top:1px solid var(--line);max-width:290px}
+.footer-host p{font-size:14px;line-height:1.5;margin:0 0 12px}
+.footer-host>a{display:inline-block}
+.footer-host img{width:172px;height:auto}
