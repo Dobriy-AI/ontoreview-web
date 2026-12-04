@@ -57,7 +57,7 @@ jobs:
       - name: Check service and real engine, allowing only the test database
         run: uv run --locked pytest -q
   analytics:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
