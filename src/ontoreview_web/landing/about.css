@@ -39,10 +39,19 @@
 @media(max-width:959px){.team-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:42px 28px}.team-portrait{aspect-ratio:1.1/1}.team-person h3{font-size:26px;min-height:63px}.affiliation-grid{grid-template-columns:1fr}.affiliation-mark{height:80px}.affiliation-label{height:auto}.about-open{grid-template-columns:1fr;gap:28px}.about-open>div:last-child{max-width:560px}}
 @media(max-width:639px){.about-header .header-inner{gap:12px}.about-header .brand{width:144px}.about-header .button{padding:10px 12px;font-size:13px}.about-intro{padding-block:36px 56px}.about-back{margin-bottom:32px}.about-intro h1{font-size:clamp(38px,9.4vw,56px)}.about-description{font-size:19px;margin-top:24px}.about-section-heading{display:block;margin-bottom:28px}.about-section-heading h2{font-size:32px}.about-section-heading p{margin-top:16px}.team-grid{grid-template-columns:1fr;gap:42px}.team-portrait{aspect-ratio:1.15/1;margin-bottom:20px}.team-person h3{min-height:0;font-size:27px}.team-person>p{font-size:17px;max-width:290px}.team-links{font-size:15px;padding-top:18px}.about-team{padding-bottom:64px}.affiliations-section{padding-block:48px}.affiliation{padding:28px}.about-open{padding-block:64px}.about-open h2{font-size:36px}.about-open .button{font-size:14px;padding-inline:16px;gap:10px;white-space:normal;text-align:center}}
 
-.about-intro{position:relative;isolation:isolate}
-.about-figure{position:absolute;right:0;top:80px;width:400px;height:400px;color:var(--blue);stroke:currentColor;stroke-width:5;fill:none;opacity:.045;z-index:-1;pointer-events:none}
+.about-intro{display:grid;grid-template-columns:minmax(0,1fr) clamp(240px,28vw,360px);gap:clamp(32px,4vw,64px);align-items:center}
+.about-intro-copy{min-width:0}
+.about-figure{display:block;width:100%;height:auto;max-width:360px;justify-self:end;pointer-events:none}
 .team-person:last-child .team-portrait img{transform:scale(1.45);transform-origin:50% 0}
 .affiliation-text h3{font-size:30px;margin-top:12px}
-@media(max-width:959px){.about-figure{display:none}}
+@media(max-width:959px){.about-intro{display:block}.about-figure{display:none}}
 
 .team-person:nth-child(2) .team-portrait img{object-position:center 20%}
+
+.team-person>p a{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.sensein-mark{width:220px;height:auto}
+.bilai-mark{width:196px;height:auto}
+
+.affiliation-grid{align-items:start}
+.affiliation-column{display:grid;gap:24px;grid-row:span 2;grid-template-rows:subgrid}
+@media(max-width:959px){.affiliation-column{grid-row:auto;grid-template-rows:none}}

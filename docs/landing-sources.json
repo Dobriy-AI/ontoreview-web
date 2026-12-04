@@ -159,7 +159,7 @@
       "https://nandana.github.io/",
       "https://mcgovern.mit.edu/profile/satrajit-ghosh/"
     ],
-    "affiliations_scope": "Project research affiliations: McGovern Institute at MIT, WU Vienna, IBM Research. IBM is text only as requested.",
+    "affiliations_scope": "Project research affiliations: Senseable Intelligence Group, McGovern Institute at MIT, WU Vienna, Bilateral AI and IBM Research. IBM is text only as requested.",
     "assets": {
       "okat.svg": "https://okat.at/assets/brand/okat-landscape-colour.svg",
       "tek-raj-chhetri.png": "https://cair-nepal.org/website-new-main/media/team/tekcrop.png",
@@ -167,7 +167,9 @@
       "nandana-mihindukulasooriya.jpeg": "https://nandana.github.io/images/nandana.jpeg",
       "satrajit-ghosh.jpg": "https://mcgovern.mit.edu/wp-content/uploads/2018/12/Satra_1920x1080.jpg",
       "wu-vienna.svg": "https://www.wu.ac.at/_assets/de0bd22b253f971f734e077c88df6129/img/grunticon/icons.data.svg.css#icon-sitelogo-sm",
-      "mit.svg": "https://www.mit.edu/, official header SVG extracted with standalone black fill. Original path geometry preserved."
+      "mit.svg": "https://www.mit.edu/, official header SVG extracted with standalone black fill. Original path geometry preserved.",
+      "sensein.svg": "https://raw.githubusercontent.com/sensein/sensein.github.io/main/src/assets/lab_logo%2Bname.svg",
+      "bilai.png": "Existing user-approved localhost asset, official Bilateral AI logo at https://www.bilateral-ai.net/home"
     }
   },
   "accent_usage": "Electric citron is used for the hero proof badge, sample assessment label, dark-section eyebrow and final hosted-service button."
