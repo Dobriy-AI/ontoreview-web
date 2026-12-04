@@ -355,6 +355,7 @@ def test_oidc_callback_verifies_signed_identity_and_pkce(service, origin, fault)
             assert not exchanges
     else:
         assert response.status_code == 303
+        assert response.headers["location"] == "/app"
         cookie = next(
             value
             for value in response.headers.get_list("set-cookie")
