@@ -257,11 +257,12 @@ def test_logout_invalidates_server_session(service):
 
 
 @pytest.mark.parametrize("origin", [ORG, NET])
+@pytest.mark.parametrize("guest_start", [False, True])
 @pytest.mark.parametrize(
     "fault",
     [None, "state", "nonce", "audience", "issuer", "expired", "signature", "unverified_email"],
 )
-def test_oidc_callback_verifies_signed_identity_and_pkce(service, origin, fault):
+def test_oidc_callback_verifies_signed_identity_and_pkce(service, origin, fault, guest_start):
     import time
     from base64 import urlsafe_b64encode
     from urllib.parse import parse_qs, urlsplit
@@ -270,7 +271,26 @@ def test_oidc_callback_verifies_signed_identity_and_pkce(service, origin, fault)
     from joserfc import jwt
     from joserfc.jwk import RSAKey
 
-    client, db, _, _, _ = service
+    client, db, objects, _, _ = service
+    guest_workspace = None
+    if guest_start:
+        assert (
+            client.post(
+                origin + "/auth/guest", headers={"Origin": origin}, follow_redirects=False
+            ).status_code
+            == 303
+        )
+        guest_workspace = client.get(origin + "/api/me").json()["workspaces"][0]["id"]
+        guest_token = client.cookies.get(COOKIE)
+        # A queued job must survive a successful sign-in without changing its storage key.
+        response = client.post(
+            origin + f"/api/workspaces/{guest_workspace}/jobs?filename=guest.ttl",
+            headers={"Origin": origin},
+            content=DATA,
+        )
+        assert response.status_code == 201
+        guest_job = response.json()["id"]
+        source_key = db.job(guest_workspace, guest_job)["source_key"]
     key = RSAKey.generate_key(parameters={"kid": "test-signing-key"})
     authorization = {}
     exchanges = []
@@ -350,7 +370,12 @@ def test_oidc_callback_verifies_signed_identity_and_pkce(service, origin, fault)
     )
     if fault:
         assert response.status_code == (403 if fault == "unverified_email" else 401)
-        assert client.get(origin + "/api/me").status_code == 401
+        if guest_start:
+            assert client.get(origin + "/api/me").json()["user"]["is_guest"]
+            assert db.job(guest_workspace, guest_job)
+            assert objects.data[source_key] == DATA
+        else:
+            assert client.get(origin + "/api/me").status_code == 401
         if fault == "state":
             assert not exchanges
     else:
@@ -364,6 +389,22 @@ def test_oidc_callback_verifies_signed_identity_and_pkce(service, origin, fault)
         assert "HttpOnly" in cookie and "Secure" in cookie and "SameSite=lax" in cookie
         assert "Domain=" not in cookie
         assert client.get(origin + "/api/me").json()["user"]["name"] == "Researcher"
+        if guest_start:
+            me = client.get(origin + "/api/me").json()
+            assert not me["user"]["is_guest"]
+            workspace = me["workspaces"][0]["id"]
+            assert db.job(workspace, guest_job)["source_key"] == source_key
+            assert db.get_workspace(guest_workspace) is None
+            assert db.session(guest_token, origin) is None
+            assert client.get(origin + f"/api/workspaces/{guest_workspace}/jobs").status_code == 404
+            assert (
+                client.post(
+                    origin + f"/api/workspaces/{workspace}/jobs?filename=another.ttl",
+                    headers={"Origin": origin},
+                    content=DATA,
+                ).status_code
+                == 429
+            )
         raw = client.cookies.get(COOKIE)
         with db.pool.connection() as c:
             stored = c.execute(

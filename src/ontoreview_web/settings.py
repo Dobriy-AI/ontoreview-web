@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     environment: str = "development"
     session_secret: SecretStr
     session_seconds: int = 3600
+    guest_seconds: int = 86400
+    max_guest_workspaces: int = 500
+    max_guest_active_jobs: int = 4
+    max_guest_jobs: int = 12
     issuer: str = ""
     oidc_client_id: str = ""
     oidc_client_secret: SecretStr = SecretStr("")
@@ -63,6 +67,16 @@ class Settings(BaseSettings):
             raise ValueError("Production origins must use HTTPS")
         if self.max_upload_bytes <= 0 or self.max_active_per_workspace <= 0:
             raise ValueError("Resource limits must be positive")
+        if (
+            min(
+                self.guest_seconds,
+                self.max_guest_workspaces,
+                self.max_guest_active_jobs,
+                self.max_guest_jobs,
+            )
+            <= 0
+        ):
+            raise ValueError("Guest limits must be positive")
         return self
 
     @property

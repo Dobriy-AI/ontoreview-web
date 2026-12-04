@@ -63,10 +63,13 @@ def register_reviews(app, db, objects, settings, workspace_access, current_user,
                 settings.max_active_per_workspace,
                 settings.max_queued_jobs,
                 profile=body.profile,
+                guest_active_limit=settings.max_guest_active_jobs,
+                guest_job_limit=settings.max_guest_jobs,
             )
         except QueueFull:
             raise HTTPException(
-                429, "An assessment is already active or this workspace is at its limit"
+                429,
+                "An assessment is already active or capacity is full. Try again shortly. In guest mode, delete older runs if your workspace is full.",
             ) from None
         try:
             inputs = [

@@ -133,13 +133,16 @@ dialog.addEventListener('click', event => {
 // Keep the walkthrough in the product window and load YouTube only on request.
 const heroMedia = document.querySelector('#hero-media')
 const playVideo = heroMedia.querySelector('.hero-video-play')
-const closeVideo = heroMedia.querySelector('.hero-video-close')
+const fitVideo = document.querySelector('.hero-video-fit')
+const expandScreenshot = document.querySelector('.window-controls [data-image]')
 const productTitle = document.querySelector('.window-title')
 const videoExternal = document.querySelector('.hero-video-external')
 const stopVideo = () => {
   heroMedia.querySelector('iframe')?.remove()
-  heroMedia.classList.remove('is-playing')
-  closeVideo.hidden = true
+  heroMedia.classList.remove('is-playing', 'show-full-player')
+  fitVideo.hidden = true
+  fitVideo.setAttribute('aria-pressed', 'false')
+  expandScreenshot.hidden = false
   playVideo.hidden = false
   productTitle.hidden = false
   videoExternal.hidden = true
@@ -155,13 +158,19 @@ playVideo.addEventListener('click', () => {
   heroMedia.classList.add('is-playing')
   heroMedia.append(player)
   playVideo.hidden = true
-  closeVideo.hidden = false
+  fitVideo.hidden = false
+  expandScreenshot.hidden = true
   productTitle.hidden = true
   videoExternal.hidden = false
-  closeVideo.focus()
+  player.focus()
 })
-closeVideo.addEventListener('click', stopVideo)
-heroMedia.addEventListener('keydown', event => {
+fitVideo.addEventListener('click', () => {
+  const full = heroMedia.classList.toggle('show-full-player')
+  fitVideo.setAttribute('aria-pressed', String(full))
+  fitVideo.setAttribute('aria-label', full ? 'Fill the frame with the video' : 'Show full video player and controls')
+  fitVideo.title = full ? 'Fill the frame' : 'Show full player and controls'
+})
+document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && heroMedia.classList.contains('is-playing')) stopVideo()
 })
 

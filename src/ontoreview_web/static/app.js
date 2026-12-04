@@ -8,6 +8,12 @@ let loadGeneration = 0
 let historyTimer
 let jobs = []
 let serviceConfig = {}
+let isGuest = false
+try {
+  const savedHash = sessionStorage.getItem('ontoreview-return-hash')
+  sessionStorage.removeItem('ontoreview-return-hash')
+  if (!location.hash && savedHash && /^#[a-z]+(?:\/[a-f0-9-]+)?$/.test(savedHash)) location.hash = savedHash
+} catch { /* Optional navigation restoration. */ }
 const reviews = createReviews({root: element('review-view'), api, workspace: () => currentWorkspace,
   feedback, runAnalysis, config: () => serviceConfig})
 const workspacePicker = createWorkspacePicker(document.querySelector('.workspace-picker'), workspace => {
@@ -37,6 +43,10 @@ async function runAnalysis(body) {
 function feedback(message) { element('feedback').textContent = message }
 async function api(path, options = {}) {
   const response = await fetch(path, options)
+  if (response.status === 401) {
+    location.replace('/auth?reason=expired' + location.hash)
+    throw new Error('Your session has ended')
+  }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
     throw new Error(typeof body.detail === 'string' ? body.detail : 'The request could not be completed')
@@ -115,7 +125,12 @@ async function loadHistory() {
   } catch (error) { if (generation === loadGeneration) feedback(error.message) }
 }
 element('refresh').onclick = loadHistory
-element('signout').onclick = async () => { await fetch('/auth/logout', {method: 'POST'}); location.assign('/') }
+element('signout').onclick = async () => {
+  if (isGuest && !confirm('End this guest session? You will lose access to its progress and results. Download your results or sign in to keep them first.')) return
+  const response = await fetch('/auth/logout', {method: 'POST'})
+  if (response.ok) location.assign('/')
+  else feedback('Your session could not be ended. Please try again.')
+}
 element('upload-form').onsubmit = async event => {
   event.preventDefault()
   const file = element('ontology').files[0]
@@ -141,8 +156,7 @@ async function start() {
   maxBytes = config.max_upload_bytes
   element('upload-limit').textContent = `Maximum file size: ${Math.round(maxBytes / 1024 / 1024)} MiB`
   if (!config.login_configured) {
-    feedback('Account connection is being configured. Assessments require sign-in.')
-    for (const link of document.querySelectorAll('a[href="/auth/login"]')) {
+    for (const link of document.querySelectorAll('a[href="/auth"]')) {
       link.removeAttribute('href')
       link.setAttribute('aria-disabled', 'true')
       link.setAttribute('role', 'link')
@@ -150,21 +164,30 @@ async function start() {
   }
   renderReview()
   const response = await fetch('/api/me')
-  if (response.status === 401) return
+  if (response.status === 401) { location.replace('/auth?reason=expired' + location.hash); return }
   if (!response.ok) throw new Error('Your workspace could not be loaded')
   const data = await response.json()
   element('welcome').hidden = true
-  element('signin').hidden = true
+  isGuest = data.user.is_guest
+  element('signin').hidden = !isGuest
+  if (isGuest) {
+    element('guest-notice').hidden = false
+    const expires = new Date(data.expires_at).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'})
+    element('guest-expiry').textContent = `Temporary results, available in this browser until ${expires}. Download them or sign in before then. Clearing cookies or ending this session removes access.`
+    element('signout').textContent = 'End guest session'
+    element('organisation-status').textContent = 'Temporary, private to this browser. Sign in for saved and shared workspaces.'
+    element('empty').textContent = 'Your temporary assessments will appear here.'
+  }
   element('account-name').hidden = false
   element('account-name').textContent = data.user.name
   element('signout').hidden = false
   element('assessment-controls').disabled = false
   element('upload-button').disabled = false
   element('result-placeholder').hidden = false
-  element('empty').textContent = 'Your assessments will appear here.'
+  if (!isGuest) element('empty').textContent = 'Your assessments will appear here.'
   workspacePicker.setOptions(data.workspaces)
   currentWorkspace = data.workspaces[0]?.id ?? ''
-  if (!data.organisations_configured) element('organisation-status').textContent = 'Shared organisations are being connected.'
+  if (!isGuest && !data.organisations_configured) element('organisation-status').textContent = 'Shared organisations are being connected.'
   await loadHistory()
 }
 function showView() {

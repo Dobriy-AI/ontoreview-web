@@ -228,6 +228,18 @@ def process(job, db, objects, workers, settings):
             log.error("Worker cleanup pending for assessment %s", job["id"])
 
 
+def cleanup_guests(db, objects):
+    for row in db.expired_guest_jobs():
+        try:
+            for key in (row["source_key"], row["result_key"]):
+                if key:
+                    objects.delete(key)
+            db.finish_delete(row["id"])
+        except Exception:
+            log.warning("Guest cleanup pending for assessment %s", row["id"])
+    db.prune_guests()
+
+
 def main():
     logging.basicConfig(level=logging.INFO)
     settings = Settings()
@@ -240,6 +252,7 @@ def main():
     try:
         while True:
             db.recover_expired()
+            cleanup_guests(db, objects)
             job = db.claim(settings.worker_seconds + 120)
             if job:
                 process(job, db, objects, workers, settings)

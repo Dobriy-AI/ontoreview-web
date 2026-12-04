@@ -41,10 +41,10 @@
       <button id="menu-close" class="or-button account-signin menu-toggle" type="button">Close menu</button>
       <a class="brand" href="#build"><img src="/landing/assets/logo-dark.svg" alt="OntoReview" width="214"></a>
       <div class="organisation-control">
-        <span id="workspace-label">Organisation</span>
+        <span id="workspace-label">Workspace</span>
         <div class="workspace-picker">
           <button id="workspace" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="workspace-options" aria-labelledby="workspace-label workspace-value" disabled>
-            <span id="workspace-value">Sign in to choose</span>
+            <span id="workspace-value">Loading workspace</span>
             <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="m1 1 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
           </button>
           <div id="workspace-options" role="listbox" aria-labelledby="workspace-label" hidden></div>
@@ -66,7 +66,7 @@
         <span class="environment-label">Environment</span>
         <span id="environment">Loading</span>
         <div class="account" id="account" data-featurehub-private>
-          <a class="or-button account-signin" id="signin" href="/auth/login">Sign in or register</a>
+          <a class="or-button account-signin" id="signin" href="/auth">Sign in or register</a>
           <span id="account-name" hidden></span>
           <button id="signout" class="or-button account-signin" hidden>Sign out</button>
         </div>
@@ -83,6 +83,10 @@
         <button class="or-button primary" type="submit" form="upload-form" id="upload-button" disabled>Run checks</button>
       </header>
       <div class="or-body">
+        <section id="guest-notice" class="guest-notice" aria-label="Temporary guest workspace" hidden>
+          <div><strong>Guest workspace</strong><p id="guest-expiry"></p></div>
+          <a href="/auth" class="or-button primary">Sign in to keep your work</a>
+        </section>
         <div id="feedback" class="or-notice" role="status" aria-live="polite"></div>
         <div id="build-view" class="build-columns">
           <form id="upload-form">
@@ -103,8 +107,7 @@
           <div>
             <section id="welcome" class="or-card or-sec empty-result">
               <h2 class="or-h2">No assessment yet</h2>
-              <p class="or-hint">Sign in to check an ontology and keep its results in your workspace.</p>
-              <a href="/auth/login" class="or-button primary">Sign in or register</a>
+              <p class="or-hint">Your workspace is loading. Choose a file to begin once it is ready.</p>
             </section>
             <section id="result-placeholder" class="or-card or-sec empty-result" hidden>
               <h2 class="or-h2">No assessment selected</h2>
@@ -116,7 +119,7 @@
         <div id="review-view" hidden></div>
         <section id="history-panel" class="or-card or-sec" hidden>
           <div class="section-heading"><h2 class="or-h2">Run history</h2><button class="or-button" id="refresh">Refresh</button></div>
-          <p id="empty" class="or-hint">Sign in to view your assessments.</p>
+          <p id="empty" class="or-hint">Loading your assessments.</p>
           <div class="table-scroll" role="region" aria-label="Run history" tabindex="0">
             <table class="or-table"><thead><tr><th>Ontology</th><th>Status</th><th>Created</th><th>Findings</th><th>Files</th><th>Actions</th></tr></thead><tbody id="jobs"></tbody></table>
           </div>
