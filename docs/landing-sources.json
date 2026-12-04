@@ -132,5 +132,11 @@
     "behavior": "Decorative SVGs at uniform opacity, no fades or masks, fitted vertically within sections. Hidden from assistive technology and excluded from pointer events.",
     "figure_count": 16,
     "stroke_width": 5
+  },
+  "imprint": {
+    "operator": "Open Knowledge Austria (OKAT)",
+    "details_source": "https://okat.at/imprint/",
+    "verified": "2026-12-04",
+    "path": "/imprint"
   }
 }

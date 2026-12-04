@@ -372,6 +372,11 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
     def index():
         return FileResponse(landing / "index.html")
 
+    @app.get("/imprint", include_in_schema=False)
+    @app.get("/imprint/", include_in_schema=False)
+    def imprint():
+        return FileResponse(landing / "imprint.html")
+
     @app.get("/app", include_in_schema=False)
     @app.get("/app/", include_in_schema=False)
     def application():
