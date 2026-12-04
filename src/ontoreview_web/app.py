@@ -112,7 +112,8 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
             "script-src 'self' https://featurehub.dobriy.ai/widget.js; "
             "style-src 'self' 'unsafe-inline'; font-src 'self'; "
             "connect-src 'self' https://featurehub.dobriy.ai; "
-            "img-src 'self' data: blob:; frame-src 'self' https://featurehub.dobriy.ai; "
+            "img-src 'self' data: blob:; "
+            "frame-src 'self' https://featurehub.dobriy.ai https://www.youtube-nocookie.com; "
             "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         )
         return response

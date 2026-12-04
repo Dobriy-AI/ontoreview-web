@@ -25,22 +25,25 @@ DEFS = """<defs>
 HEXAGON = """<path d="M28 3.3a8 8 0 0 1 8 0l20 11.55a8 8 0 0 1 4 6.93v20.44a8 8 0 0 1-4 6.93L36 60.7a8 8 0 0 1-8 0L8 49.15a8 8 0 0 1-4-6.93V21.78a8 8 0 0 1 4-6.93Z" fill="url(#brand-blue)"/>"""
 # Uniform graph nodes and equal centre-to-centre connections give equal visible edges.
 # The document, left graph nodes and review badge each sit about 6.8 units inside
-# their nearest hexagon edge. This optical inset includes the stroke or node radius.
+# their nearest hexagon edge. The graph is optically shifted right and down
+# to align its lower nodes with the review check, retaining equal edge lengths.
 GRAPH_EDGE = 7 * sqrt(2)
 GRAPH_LEAF_Y = 31.5 + GRAPH_EDGE
 SYMBOLS = f'''<g fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
     <path d="M30.5 14.8h10l7 7v9.7"/>
-    <path d="M40.5 14.8v7h7M33 25.8h8.5M33 30.5h5.5"/>
-    <path d="M20.1 24.5 13.1 31.5v{GRAPH_EDGE:.6f}M20.1 24.5l7 7v{GRAPH_EDGE:.6f}"/>
+    <path d="M40.5 14.8v7h7M33 25.8h8.5M35 30.5h3.5"/>
   </g>
-  <g fill="#fff">
-    <circle cx="20.1" cy="24.5" r="2.3"/>
-    <circle cx="13.1" cy="31.5" r="2.3"/>
-    <circle cx="27.1" cy="31.5" r="2.3"/>
-    <circle cx="13.1" cy="{GRAPH_LEAF_Y:.6f}" r="2.3"/>
-    <circle cx="27.1" cy="{GRAPH_LEAF_Y:.6f}" r="2.3"/>
-    <circle cx="43.5" cy="41" r="6.5"/>
+  <g transform="translate(1.2 1.5)">
+    <path d="M20.1 24.5 13.1 31.5v{GRAPH_EDGE:.6f}M20.1 24.5l7 7v{GRAPH_EDGE:.6f}" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <g fill="#fff">
+      <circle cx="20.1" cy="24.5" r="2.3"/>
+      <circle cx="13.1" cy="31.5" r="2.3"/>
+      <circle cx="27.1" cy="31.5" r="2.3"/>
+      <circle cx="13.1" cy="{GRAPH_LEAF_Y:.6f}" r="2.3"/>
+      <circle cx="27.1" cy="{GRAPH_LEAF_Y:.6f}" r="2.3"/>
+    </g>
   </g>
+  <circle cx="43.5" cy="41" r="6.5" fill="#fff"/>
   <path d="m40.45 41 2.05 2.1 4.2-4.35" fill="none" stroke="#414DD6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'''
 
 
@@ -127,3 +130,9 @@ for variant, ink in (("light", "#101D35"), ("dark", "#F4F7FF")):
 </svg>
 """)
 print("Generated light and dark logo SVGs, main mark, favicon and editable source.")
+
+# A reversed mark for the blue get-started section.
+white_hexagon = HEXAGON.replace('url(#brand-blue)', '#fff')
+white_symbols = SYMBOLS.replace('#fff', '#2f4fd8').replace('#414DD6', '#fff')
+(ASSETS / "icon-white.svg").write_text(f'''<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="OntoReview">{white_hexagon}{white_symbols}</svg>
+''')

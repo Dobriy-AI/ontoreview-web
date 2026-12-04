@@ -54,6 +54,10 @@ def test_homepage_and_application_have_independent_routes_and_assets():
             about = client.get(origin + route)
             assert about.status_code == 200
             assert "Daniel Dobriy" in about.text
+            assert 'id="navigation"' in about.text
+            for target in ["/#workflow", "/#checks", "/about", "/app"]:
+                assert f'href="{target}"' in about.text
+            assert 'src="/landing/navigation.js"' in about.text
             assert "IBM Research" in about.text
             assert 'href="https://github.com/sensein/ontoreview"' in about.text
         links = AssetLinks()
@@ -70,7 +74,10 @@ def test_homepage_and_application_have_independent_routes_and_assets():
         assert "data-featurehub-trigger" in response.text
         assert 'src="/assets/feedback.js"' in response.text
         policy = response.headers["content-security-policy"]
-        assert "frame-src 'self' https://featurehub.dobriy.ai;" in policy
+        assert (
+            "frame-src 'self' https://featurehub.dobriy.ai https://www.youtube-nocookie.com;"
+            in policy
+        )
         assert "script-src 'self' https://featurehub.dobriy.ai/widget.js;" in policy
         assert "connect-src 'self' https://featurehub.dobriy.ai;" in policy
         assert "script-src 'self' 'unsafe-inline'" not in policy

@@ -1,19 +1,21 @@
+@font-face{font-family:HK;src:url("/landing/assets/hk-regular.otf") format("opentype");font-weight:400;font-display:swap}
+@font-face{font-family:HK;src:url("/landing/assets/hk-bold.otf") format("opentype");font-weight:700;font-display:swap}
 /* The ordinary link is also the fallback when the external widget is unavailable. */
-.feedback-trigger,:host .tab{position:fixed;left:0;right:auto;top:45%;z-index:2147483000;min-width:44px;padding:18px 12px;border:1px solid #233fbc;border-left:0;border-radius:0 10px 10px 0;background:#2f4fd8;color:#fff;font-family:inherit;font-size:14px;font-weight:700;line-height:1.4;letter-spacing:.02em;writing-mode:vertical-rl;text-decoration:none;box-shadow:2px 3px 14px #172b4326;cursor:pointer}
+.feedback-trigger,:host .tab{position:fixed;left:auto;right:0;top:45%;z-index:2147483000;min-width:44px;padding:18px 12px 17px;border:1px solid #233fbc;border-right:0;border-radius:10px 0 0 10px;background:#2f4fd8;color:#fff;font-family:HK,Arial,sans-serif;font-size:14px;font-weight:700;line-height:1.4;letter-spacing:.02em;writing-mode:vertical-rl;text-decoration:none;box-shadow:2px 3px 14px #172b4326;cursor:pointer}
 .feedback-trigger:hover,:host .tab:hover{background:#233fbc;color:#fff}
 .feedback-trigger[hidden]{display:none}
 #featurehub-widget:not([data-ontoreview-ready]){visibility:hidden}
 .feedback-trigger:focus-visible,:host button:focus-visible,:host a:focus-visible{outline:3px solid #7d93ef;outline-offset:3px}
 /* Scoped to the SDK's shadow root, matching OntoReview's cobalt and soft panels. */
-:host .shade{justify-content:flex-start;background:#0f172470;padding:16px}
+:host .shade{justify-content:flex-end;background:#0f172470;padding:16px}
 :host .panel{width:520px;max-width:100%;border:1px solid #dfe5ee;border-radius:12px;box-shadow:0 20px 70px #0f172433}
 :host .panel iframe{border:0;border-radius:0;box-shadow:none}
-:host .panel-actions{padding:14px 20px;background:#f4f6fb;border-color:#e2e7ec;font-family:inherit}
+:host .panel-actions{padding:14px 20px;background:#f4f6fb;border-color:#e2e7ec;font-family:HK,Arial,sans-serif}
 :host .panel-actions a{color:#2f4fd8;text-underline-offset:3px}
 :host .panel-actions a:hover{text-decoration:underline}
 :host .panel-actions button{border-color:#d5ddef;border-radius:6px;color:#101828}
 :host .panel-actions button:hover{background:#eef1fd}
-:host .hint{background:#2f4fd8;border-radius:8px;font-family:inherit;font-size:14px;max-width:calc(100% - 32px);width:max-content;text-align:center}
+:host .hint{background:#2f4fd8;border-radius:8px;font-family:HK,Arial,sans-serif;font-size:14px;max-width:calc(100% - 32px);width:max-content;text-align:center}
 :host .rect{border-color:#2f4fd8;background:#2f4fd81a;border-radius:3px}
-@media(max-width:639px){:host .shade{padding:0}:host .panel{width:100%;border:0;border-radius:0}.feedback-trigger,:host .tab{min-width:36px;padding:14px 9px;font-size:14px;border-radius:0 8px 8px 0}}
+@media(max-width:639px){:host .shade{padding:0}:host .panel{width:100%;border:0;border-radius:0}.feedback-trigger,:host .tab{min-width:36px;padding:14px 9px 13px;font-size:14px;border-radius:8px 0 0 8px}}
 @media print{.feedback-trigger{display:none}}

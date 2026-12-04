@@ -8,7 +8,7 @@ if (window.parent === window && !document.getElementById('featurehub-widget')) {
   script.onload = () => {
     const widget = document.getElementById('featurehub-widget')
     if (!widget?.shadowRoot) return
-    widget.style.fontFamily = getComputedStyle(document.body).fontFamily
+    widget.style.fontFamily = 'HK, Arial, sans-serif'
     // The SDK's opener is inside a shadow root. Restore focus to the actual tab.
     const panel = widget.shadowRoot.querySelector('dialog')
     panel.addEventListener('close', () => {
@@ -16,6 +16,13 @@ if (window.parent === window && !document.getElementById('featurehub-widget')) {
         widget.shadowRoot.querySelector('.tab').focus()
       }
     })
+    // Safari can keep keyboard focus inside the hidden form after an upload.
+    // Focus the capture overlay so its Escape handler receives keyboard events.
+    new MutationObserver(() => {
+      const picker = widget.shadowRoot.querySelector('.pick')
+      if (picker) picker.tabIndex = -1
+      if (picker && widget.shadowRoot.activeElement !== picker) picker.focus({ preventScroll: true })
+    }).observe(widget.shadowRoot, { childList: true })
     const theme = document.createElement('link')
     theme.rel = 'stylesheet'
     theme.href = '/assets/feedback.css'

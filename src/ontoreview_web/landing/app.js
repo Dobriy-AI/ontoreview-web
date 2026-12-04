@@ -4,33 +4,6 @@ if (['build', 'issues', 'history', 'compare', 'interoperability', 'terms', 'sett
   location.replace('/app' + location.hash)
 }
 
-const menuButton = document.querySelector('.menu-toggle')
-const navigation = document.querySelector('#navigation')
-const closeMenu = () => {
-  menuButton.setAttribute('aria-expanded', 'false')
-  menuButton.setAttribute('aria-label', 'Open navigation')
-  navigation.classList.remove('open')
-}
-menuButton.addEventListener('click', () => {
-  const open = menuButton.getAttribute('aria-expanded') !== 'true'
-  menuButton.setAttribute('aria-expanded', String(open))
-  menuButton.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation')
-  navigation.classList.toggle('open', open)
-})
-navigation.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu))
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && navigation.classList.contains('open')) {
-    closeMenu()
-    menuButton.focus()
-  }
-})
-document.addEventListener('click', event => {
-  if (!event.target.closest('.header')) closeMenu()
-})
-const header = document.querySelector('.header')
-const updateHeader = () => header.classList.toggle('scrolled', window.scrollY > 10)
-window.addEventListener('scroll', updateHeader, { passive: true })
-updateHeader()
 
 const findings = [
   { title: 'Term without a label', severity: 'error', terms: ['Document', 'Report'], tools: 'OntoReview, OntoCheck, ROBOT', explanation: 'A readable label helps people recognise and use a term.' },
@@ -155,4 +128,49 @@ dialog.addEventListener('click', event => {
     const rect = dialog.getBoundingClientRect()
     if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close()
   }
+})
+
+// Keep the walkthrough in the product window and load YouTube only on request.
+const heroMedia = document.querySelector('#hero-media')
+const playVideo = heroMedia.querySelector('.hero-video-play')
+const closeVideo = heroMedia.querySelector('.hero-video-close')
+const productTitle = document.querySelector('.window-title')
+const videoExternal = document.querySelector('.hero-video-external')
+const stopVideo = () => {
+  heroMedia.querySelector('iframe')?.remove()
+  heroMedia.classList.remove('is-playing')
+  closeVideo.hidden = true
+  playVideo.hidden = false
+  productTitle.hidden = false
+  videoExternal.hidden = true
+  playVideo.focus()
+}
+playVideo.addEventListener('click', () => {
+  const player = document.createElement('iframe')
+  player.title = 'OntoReview walkthrough by Tek Raj Chhetri'
+  player.src = 'https://www.youtube-nocookie.com/embed/WxV6-ko2W1E?autoplay=1&rel=0&playsinline=1'
+  player.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
+  player.referrerPolicy = 'strict-origin-when-cross-origin'
+  player.allowFullscreen = true
+  heroMedia.classList.add('is-playing')
+  heroMedia.append(player)
+  playVideo.hidden = true
+  closeVideo.hidden = false
+  productTitle.hidden = true
+  videoExternal.hidden = false
+  closeVideo.focus()
+})
+closeVideo.addEventListener('click', stopVideo)
+heroMedia.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && heroMedia.classList.contains('is-playing')) stopVideo()
+})
+
+// The community strip remains commented out until its planned launch.
+document.querySelector('.stripe-toggle')?.addEventListener('click', event => {
+  const button = event.currentTarget
+  const stripe = button.closest('.community-stripe')
+  const paused = stripe.classList.toggle('is-paused')
+  button.setAttribute('aria-pressed', String(paused))
+  button.setAttribute('aria-label', paused ? 'Resume organisation logos' : 'Pause organisation logos')
+  button.textContent = paused ? 'Resume' : 'Pause'
 })

@@ -11,14 +11,22 @@
   <link rel="stylesheet" href="/landing/about.css">
   <link rel="stylesheet" href="/assets/feedback.css">
   <script src="/assets/feedback.js" defer></script>
+  <script src="/landing/navigation.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <header class="header about-header">
+  <header class="header">
     <div class="container header-inner">
       <a href="/" class="brand" aria-label="OntoReview home"><img src="/landing/assets/logo-light.svg" width="216" height="56" alt="OntoReview"></a>
-      <a class="button button-small" href="/app">Use OntoReview</a>
 
+      <button class="menu-toggle" aria-label="Open navigation" aria-controls="navigation" aria-expanded="false"><span></span><span></span></button>
+      <nav id="navigation" aria-label="Main navigation">
+        <a href="/#workflow">How it works</a>
+        <a href="/#checks">Quality checks</a>
+        <a href="/about" aria-current="page">About</a>
+        <a href="https://github.com/sensein/ontoreview/tree/main/guide">Documentation</a>
+        <a class="button button-small" href="/app">Use OntoReview</a>
+      </nav>
     </div>
   </header>
   <main id="main">
@@ -44,7 +52,7 @@
         <article class="team-person">
           <a class="team-portrait" href="https://dobriy.net/" aria-label="Daniel Dobriy, personal website"><img src="/landing/assets/daniel-dobriy.jpg" width="236" height="295" alt="Daniel Dobriy" decoding="async"></a>
           <h3><a href="https://dobriy.net/">Daniel Dobriy</a></h3>
-          <p>WU Vienna University of Economics and Business<br><a href="https://www.bilateral-ai.net/home">Bilateral AI Cluster of Excellence</a></p>
+          <p><a href="https://www.wu.ac.at/en/">WU Vienna University of Economics and Business</a><br><a href="https://www.bilateral-ai.net/home">Bilateral AI Cluster of Excellence</a></p>
           <div class="team-links"><a href="https://dobriy.net/">Profile <span aria-hidden="true">↗</span></a><a href="https://orcid.org/0000-0001-5242-302X">ORCID <span aria-hidden="true">↗</span></a></div>
         </article>
         <article class="team-person">
@@ -93,6 +101,21 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <section class="container community-section" id="community" aria-labelledby="community-title">
+      <p class="section-label">Community</p>
+      <div class="about-section-heading"><h2 id="community-title">Consortia and organisations<br>using OntoReview.</h2></div>
+      <div class="community-grid"><a class="community-logo community-sensein" href="https://sensein.group/" aria-label="Senseable Intelligence Group"><img src="/landing/assets/sensein.svg" alt="Senseable Intelligence Group" loading="lazy"></a>
+<a class="community-logo community-mit" href="https://www.mit.edu/" aria-label="Massachusetts Institute of Technology"><img src="/landing/assets/mit.svg" alt="Massachusetts Institute of Technology" loading="lazy"></a>
+<a class="community-logo community-wu" href="https://www.wu.ac.at/en/" aria-label="WU Vienna"><img src="/landing/assets/wu-vienna.svg" alt="WU Vienna" loading="lazy"></a>
+<a class="community-logo community-bilai" href="https://www.bilateral-ai.net/home" aria-label="Bilateral AI"><img src="/landing/assets/bilai.png" alt="Bilateral AI" loading="lazy"></a>
+<a class="community-logo community-okfn" href="https://okfn.org/" aria-label="Open Knowledge Foundation"><img src="/landing/assets/community/open-knowledge.svg" alt="Open Knowledge Foundation" loading="lazy"></a>
+<a class="community-logo community-okat" href="https://okat.at/" aria-label="Open Knowledge Austria"><img src="/landing/assets/okat.svg" alt="Open Knowledge Austria" loading="lazy"></a>
+<a class="community-logo community-dobriy" href="https://dobriy.ai/" aria-label="Dobriy AI"><span class="dobriy-wordmark">Dobriy AI</span></a>
+<a class="community-logo community-kma" href="https://km-a.net/" aria-label="KM-A"><img src="/landing/assets/community/km-a.png" alt="KM-A" loading="lazy"></a>
+<a class="community-logo community-tu" href="https://www.tuwien.at/en/" aria-label="TU Wien"><img src="/landing/assets/community/tu-wien.svg" alt="TU Wien" loading="lazy"><span class="community-name">TU Wien</span></a>
+<a class="community-logo community-schoolground" href="https://schoolground.ai/" aria-label="SchoolGround AI"><img src="/landing/assets/community/schoolground.svg" alt="SchoolGround AI" loading="lazy"><span class="schoolground-wordmark">SchoolGround AI</span></a></div>
     </section>
 
     <section class="container about-open" aria-labelledby="open-title">

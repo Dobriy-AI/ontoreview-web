@@ -172,5 +172,73 @@
       "bilai.png": "Existing user-approved localhost asset, official Bilateral AI logo at https://www.bilateral-ai.net/home"
     }
   },
-  "accent_usage": "Electric citron is used for the hero proof badge, sample assessment label, dark-section eyebrow and final hosted-service button."
+  "accent_usage": "Electric citron is used for the hero proof badge, sample assessment label, dark-section eyebrow and final hosted-service button.",
+  "community": {
+    "basis": "Organisations and consortia explicitly supplied by the project owner. No additional unverified adopters added.",
+    "homepage_stripe": "Implemented and intentionally commented out until a later launch.",
+    "members": [
+      {
+        "name": "Senseable Intelligence Group",
+        "url": "https://sensein.group/",
+        "asset": "sensein.svg"
+      },
+      {
+        "name": "Massachusetts Institute of Technology",
+        "url": "https://www.mit.edu/",
+        "asset": "mit.svg"
+      },
+      {
+        "name": "WU Vienna",
+        "url": "https://www.wu.ac.at/en/",
+        "asset": "wu-vienna.svg"
+      },
+      {
+        "name": "Bilateral AI",
+        "url": "https://www.bilateral-ai.net/home",
+        "asset": "bilai.png"
+      },
+      {
+        "name": "Open Knowledge Foundation",
+        "url": "https://okfn.org/",
+        "asset": "community/open-knowledge.svg"
+      },
+      {
+        "name": "Open Knowledge Austria",
+        "url": "https://okat.at/",
+        "asset": "okat.svg"
+      },
+      {
+        "name": "Dobriy AI",
+        "url": "https://dobriy.ai/",
+        "asset": null
+      },
+      {
+        "name": "KM-A",
+        "url": "https://km-a.net/",
+        "asset": "community/km-a.png"
+      },
+      {
+        "name": "TU Wien",
+        "url": "https://www.tuwien.at/en/",
+        "asset": "community/tu-wien.svg"
+      },
+      {
+        "name": "SchoolGround AI",
+        "url": "https://schoolground.ai/",
+        "asset": "community/schoolground.svg"
+      }
+    ],
+    "asset_sources": {
+      "tu-wien.svg": "Official header SVG from https://www.tuwien.at/",
+      "open-knowledge.svg": "Official OKFN mark from the existing OKAT website assets",
+      "km-a.png": "Existing linked official KM-A asset used on dobriy.ai",
+      "schoolground.svg": "Existing official connected-book mark used in the Dobriy AI workspace catalogue",
+      "dobriy-wordmark": "Poppins Medium, 500 weight, letter spacing -0.05em, matching dobriy.ai"
+    }
+  },
+  "walkthrough": {
+    "url": "https://www.youtube.com/watch?v=WxV6-ko2W1E",
+    "author": "Tek Raj Chhetri",
+    "placement": "Play control in the top-right of the hero screenshot. YouTube privacy-enhanced embed loads on click."
+  }
 }

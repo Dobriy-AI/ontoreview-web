@@ -11,14 +11,22 @@
   <link rel="stylesheet" href="/landing/imprint.css">
   <link rel="stylesheet" href="/assets/feedback.css">
   <script src="/assets/feedback.js" defer></script>
+  <script src="/landing/navigation.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <header class="header imprint-header">
+  <header class="header">
     <div class="container header-inner">
       <a href="/" class="brand" aria-label="OntoReview home"><img src="/landing/assets/logo-light.svg" width="216" height="56" alt="OntoReview"></a>
-      <a class="button button-small" href="/app">Use OntoReview</a>
 
+      <button class="menu-toggle" aria-label="Open navigation" aria-controls="navigation" aria-expanded="false"><span></span><span></span></button>
+      <nav id="navigation" aria-label="Main navigation">
+        <a href="/#workflow">How it works</a>
+        <a href="/#checks">Quality checks</a>
+        <a href="/about">About</a>
+        <a href="https://github.com/sensein/ontoreview/tree/main/guide">Documentation</a>
+        <a class="button button-small" href="/app">Use OntoReview</a>
+      </nav>
     </div>
   </header>
   <main id="main" class="container imprint-main">
