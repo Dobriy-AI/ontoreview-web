@@ -110,14 +110,9 @@ for variant, ink in (("light", "#101D35"), ("dark", "#F4F7FF")):
 </svg>
 """)
 
-# The 16px mark retains the ontology and review motifs without document microdetail.
-(ASSETS / "favicon.svg").write_text(f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <title>OntoReview</title>{DEFS}{HEXAGON}
-  <path d="m27 19-12 17 12 13m0-30 20 17" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-  <g fill="#fff"><circle cx="27" cy="19" r="5"/><circle cx="15" cy="36" r="4.5"/><circle cx="27" cy="49" r="4.5"/><circle cx="46" cy="38" r="10"/></g>
-  <path d="m41.5 38 3 3 6-6.5" fill="none" stroke="#414DD6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
-""")
+# Browser tabs and older bookmark URLs use the same refined mark as the site.
+# Run generate-sharing-assets.mjs afterwards to refresh versioned raster assets.
+(ASSETS / "favicon.svg").write_text((ASSETS / "icon.svg").read_text())
 
 # Keep editable typography beside the portable outlined deliverables.
 (
