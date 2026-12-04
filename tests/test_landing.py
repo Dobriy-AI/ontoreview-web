@@ -38,10 +38,14 @@ def test_homepage_and_application_have_independent_routes_and_assets():
         assert 'href="https://github.com/sensein/ontoreview"' in homepage.text
         assert "script-src 'self'" in homepage.headers["content-security-policy"]
         for route in ["/app", "/app/"]:
+            redirect = client.get(origin + route, follow_redirects=False)
+            assert redirect.status_code == 303
+            assert redirect.headers["location"] == "/auth"
             application = client.get(origin + route)
             assert application.status_code == 200
-            assert 'id="ontology"' in application.text
-            assert 'src="/assets/app.js"' in application.text
+            assert "Continue without an account" in application.text
+            assert 'action="/auth/guest" method="post"' in application.text
+            assert 'href="/auth/register"' in application.text
             assert "Docs, review and fixes" not in application.text
         for route in ["/imprint", "/imprint/"]:
             imprint = client.get(origin + route)
@@ -84,5 +88,6 @@ def test_homepage_and_application_have_independent_routes_and_assets():
     assert client.get("/assets/feedback.js").status_code == 200
     assert client.get("/assets/feedback.css").status_code == 200
     assert client.get("/assets/app.js").status_code == 200
+    assert 'id="ontology"' in client.get("/assets/index.html").text
     assert client.get("/landing/assets/not-present.svg").status_code == 404
     client.close()

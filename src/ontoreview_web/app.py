@@ -106,7 +106,10 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Referrer-Policy"] = "no-referrer"
+        # Native guest forms need their same-origin Origin header, including without JS.
+        response.headers["Referrer-Policy"] = (
+            "same-origin" if request.url.path in {"/auth", "/auth/"} else "no-referrer"
+        )
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
             "script-src 'self' https://featurehub.dobriy.ai/widget.js; "
@@ -129,10 +132,14 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
         workspace = db.get_workspace(ident)
         if not workspace or workspace["issuer"] != user["issuer"]:
             raise HTTPException(404, "Workspace not found")
-        if workspace["kind"] == "personal":
+        if workspace["kind"] in {"personal", "guest"}:
             allowed = workspace["subject"] == user["subject"]
+            if workspace["kind"] == "guest":
+                allowed = (
+                    allowed and user["is_guest"] and db.guest_workspace(user["subject"]) is not None
+                )
         else:
-            allowed = any(
+            allowed = not user["is_guest"] and any(
                 item["id"] == workspace["organisation_id"]
                 for item in identity.for_user(user["subject"])
             )
@@ -160,12 +167,41 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
         return {"status": "ok"}
 
     @app.get("/auth/login")
+    @app.get("/auth/register")
     async def login(request: Request):
         if not settings.login_configured:
             raise HTTPException(503, "Account connection is not configured yet")
         return await oauth.keycloak.authorize_redirect(
-            request, request.state.origin + "/auth/callback"
+            request,
+            request.state.origin + "/auth/callback",
+            **({"prompt": "create"} if request.url.path == "/auth/register" else {}),
         )
+
+    def session_response(value, seconds):
+        response = RedirectResponse("/app", status_code=303)
+        response.set_cookie(
+            COOKIE,
+            value,
+            httponly=True,
+            secure=settings.secure_cookies,
+            samesite="lax",
+            max_age=seconds,
+            path="/",
+        )
+        return response
+
+    @app.post("/auth/guest")
+    def guest(request: Request):
+        # Repeated clicks reuse this browser's session without extending its expiry.
+        if db.session(request.cookies.get(COOKIE), request.state.origin):
+            return RedirectResponse("/app", status_code=303)
+        try:
+            value = db.create_guest(
+                request.state.origin, settings.guest_seconds, settings.max_guest_workspaces
+            )
+        except QueueFull:
+            return RedirectResponse("/auth?reason=busy", status_code=303)
+        return session_response(value, settings.guest_seconds)
 
     @app.get("/auth/callback")
     async def callback(request: Request):
@@ -179,8 +215,6 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
             if profile.get("email_verified") is not True:
                 raise HTTPException(403, "Verify your account email before uploading ontologies")
             old_token = request.cookies.get(COOKIE)
-            if old_token:
-                await run_in_threadpool(db.delete_session, old_token)
             value = await run_in_threadpool(
                 db.create_session,
                 profile["iss"],
@@ -189,24 +223,18 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
                 profile.get("email"),
                 request.state.origin,
                 settings.session_seconds,
+                previous_token=old_token,
             )
         except (OAuthError, JoseError, httpx.HTTPError, KeyError, ValueError):
             raise HTTPException(401, "Sign-in could not be verified. Please start again.") from None
         request.session.clear()
-        response = RedirectResponse("/app", status_code=303)
-        response.set_cookie(
-            COOKIE,
-            value,
-            httponly=True,
-            secure=settings.secure_cookies,
-            samesite="lax",
-            max_age=settings.session_seconds,
-            path="/",
-        )
-        return response
+        return session_response(value, settings.session_seconds)
 
     @app.post("/auth/logout")
     def logout(request: Request):
+        user = db.session(request.cookies.get(COOKIE), request.state.origin)
+        if user and user["is_guest"]:
+            db.end_guest(user["subject"])
         db.delete_session(request.cookies.get(COOKIE, ""))
         request.session.clear()
         response = RedirectResponse("/", status_code=303)
@@ -221,6 +249,7 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
             "environment": settings.environment,
             "login_configured": settings.login_configured,
             "max_upload_bytes": settings.max_upload_bytes,
+            "guest_seconds": settings.guest_seconds,
             "engine_version": version("ontoreview"),
             "engine_revision": engine_revision(),
         }
@@ -228,17 +257,24 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
     @app.get("/api/me")
     def me(request: Request):
         user = current_user(request)
-        personal = db.workspace(user["issuer"], subject=user["subject"])
+        personal = (
+            db.guest_workspace(user["subject"])
+            if user["is_guest"]
+            else db.workspace(user["issuer"], subject=user["subject"])
+        )
+        if personal is None:
+            raise HTTPException(401, "Your guest session has ended")
         workspaces = [personal]
-        if identity.configured:
+        if identity.configured and not user["is_guest"]:
             workspaces.extend(
                 db.workspace(user["issuer"], organisation=item["id"], name=item["name"])
                 for item in identity.for_user(user["subject"])
             )
         return {
-            "user": {"name": user["name"], "email": user["email"]},
+            "user": {"name": user["name"], "email": user["email"], "is_guest": user["is_guest"]},
+            "expires_at": user["expires_at"],
             "workspaces": workspaces,
-            "organisations_configured": identity.configured,
+            "organisations_configured": identity.configured and not user["is_guest"],
         }
 
     @app.get("/api/workspaces/{workspace_id}/jobs")
@@ -274,10 +310,13 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
                 filename,
                 settings.max_active_per_workspace,
                 settings.max_queued_jobs,
+                guest_active_limit=settings.max_guest_active_jobs,
+                guest_job_limit=settings.max_guest_jobs,
             )
         except QueueFull:
             raise HTTPException(
-                429, "An assessment is already active or this workspace is at its limit"
+                429,
+                "An assessment is already active or capacity is full. Try again shortly. In guest mode, delete older runs if your workspace is full.",
             ) from None
         size, digest = 0, sha256()
         try:
@@ -398,7 +437,17 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
 
     @app.get("/app", include_in_schema=False)
     @app.get("/app/", include_in_schema=False)
-    def application():
+    def application(request: Request):
+        if not db.session(request.cookies.get(COOKIE), request.state.origin):
+            return RedirectResponse("/auth", status_code=303)
         return FileResponse(assets / "index.html")
+
+    @app.get("/auth", include_in_schema=False)
+    @app.get("/auth/", include_in_schema=False)
+    def account_entry(request: Request):
+        user = db.session(request.cookies.get(COOKIE), request.state.origin)
+        if user and not user["is_guest"]:
+            return RedirectResponse("/app", status_code=303)
+        return FileResponse(assets / "access.html")
 
     return app

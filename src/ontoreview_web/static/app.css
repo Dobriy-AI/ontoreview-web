@@ -121,3 +121,8 @@ summary { cursor: pointer; }
 .app-legal:hover { color: var(--or-side-text, #fff); text-decoration: underline; }
 
 .app-legal + .app-legal { margin-left: 16px; }
+.guest-notice { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 20px; margin-bottom: 22px; border: 1px solid #d5e25b; border-radius: 10px; background: #f6fad0; color: #344020; }
+.guest-notice strong { font-size: 15px; }
+.guest-notice p { margin: 5px 0 0; font-size: 13px; line-height: 1.5; max-width: 720px; }
+.guest-notice .or-button { flex: none; min-height: 44px; border-radius: 6px; }
+@media (max-width: 700px) { .guest-notice { align-items: flex-start; flex-direction: column; gap: 12px; padding: 16px; } }
