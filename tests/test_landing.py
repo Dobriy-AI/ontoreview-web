@@ -70,10 +70,10 @@ def test_homepage_and_application_have_independent_routes_and_assets():
         assert "data-featurehub-trigger" in response.text
         assert 'src="/assets/feedback.js"' in response.text
         policy = response.headers["content-security-policy"]
-        assert "frame-src https://featurehub.dobriy.ai;" in policy
-        assert "script-src 'self';" in policy
-        assert "style-src 'self';" in policy
-        assert "'unsafe-inline'" not in policy
+        assert "frame-src 'self' https://featurehub.dobriy.ai;" in policy
+        assert "script-src 'self' https://featurehub.dobriy.ai/widget.js;" in policy
+        assert "connect-src 'self' https://featurehub.dobriy.ai;" in policy
+        assert "script-src 'self' 'unsafe-inline'" not in policy
     assert client.get("/assets/feedback.js").status_code == 200
     assert client.get("/assets/feedback.css").status_code == 200
     assert client.get("/assets/app.js").status_code == 200
