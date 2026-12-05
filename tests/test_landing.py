@@ -45,7 +45,8 @@ def test_homepage_and_application_have_independent_routes_and_assets():
             assert application.status_code == 200
             assert "Continue without an account" in application.text
             assert 'action="/auth/guest" method="post"' in application.text
-            assert 'href="/auth/register"' in application.text
+            assert 'href="/auth/login"' in application.text
+            assert "Sign in or create an account" in application.text
             assert "Docs, review and fixes" not in application.text
         for route in ["/imprint", "/imprint/"]:
             imprint = client.get(origin + route)

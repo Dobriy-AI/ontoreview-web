@@ -380,6 +380,7 @@ export function createReviews({root, api, workspace, feedback, runAnalysis, conf
         paragraph('The hosted service adds accounts, shared workspaces, saved results and isolated execution.'),
         link('OntoReview source', 'https://github.com/sensein/ontoreview'), link('Web service source', 'https://github.com/Dobriy-AI/ontoreview-web'),
         paragraph(`Engine revision: ${config().engine_revision || 'Loading'}`))
+      panel.append(document.getElementById('app-about-links').content.cloneNode(true))
     } else {
       for (const [title, text] of [
         ['Build', 'Upload Turtle as .ttl or RDF/XML as .rdf or .owl. Run checks, then open Quality issues. Imports are not fetched.'],
