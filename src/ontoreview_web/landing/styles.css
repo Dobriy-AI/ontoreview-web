@@ -151,7 +151,7 @@
 .hero-video-play svg{display:block;width:64px;height:64px;flex-shrink:0;fill:currentColor}
 .hero-video-play span{max-width:100px;text-align:center}
 .hero-video-play:hover{background:#243cb7;transform:rotate(-3deg) scale(1.04);box-shadow:0 16px 38px #10234840,0 0 0 1px #dce3f6}
-.hero-video-play:focus-visible{outline:3px solid #203ab9;outline-offset:5px;transform:rotate(-5deg)}
+.hero-video-play:focus-visible{outline:3px solid #203ab9;outline-offset:5px;transform:none}
 .hero-video-play[hidden],.hero-video-close[hidden]{display:none}
 .hero-video-close{position:absolute;top:12px;right:12px;z-index:3;display:grid;place-items:center;width:48px;height:48px;border:1px solid #ffffff50;border-radius:50%;background:#101828d9;color:white}
 .hero-video-close svg{width:20px;height:20px}
@@ -196,9 +196,9 @@
 .window-address{border:0;background:transparent;box-shadow:none;padding:6px 0;color:#3c4f72;gap:8px;font:700 14px/1.3 HK,Arial,sans-serif}
 .window-address:hover{background:transparent;color:var(--blue)}
 .window-address svg{width:20px;height:20px}
-.hero-video-play{width:146px;height:146px;padding:0;gap:0;display:grid;place-items:center;border:6px solid #fff;background:#2f4fd8;transform:rotate(-5deg);box-shadow:0 12px 36px #1a2e5e40,0 0 0 1px #dce3f6}
+.hero-video-play{top:44px;right:44px;width:146px;height:146px;padding:0;gap:0;display:grid;place-items:center;border:6px solid #fff;background:#2f4fd8;transform:none;box-shadow:0 12px 36px #1a2e5e40,0 0 0 1px #dce3f6}
 .hero-video-play svg{width:76px;height:76px;transform:translateX(3px)}
-.hero-video-play:hover{transform:rotate(-5deg) scale(1.055);background:#253fbe;box-shadow:0 16px 42px #1a2e5e50,0 0 0 6px #ffffff50}
+.hero-video-play:hover{transform:scale(1.055);background:#253fbe;box-shadow:0 16px 42px #1a2e5e50,0 0 0 6px #ffffff50}
 .hero-video-external{display:inline-flex;align-items:center;gap:8px;font:700 14px/1.2 HK,Arial,sans-serif;color:#344054;min-height:44px}
 .youtube-logo{display:block;width:90px;height:20px}
 .hero-video-external:hover{color:var(--blue)}
@@ -208,7 +208,7 @@
 .hero-screenshot.is-playing>iframe{width:115.315315%;left:-7.657657%;height:100%;max-width:none}
 .hero-screenshot.is-playing.show-full-player{aspect-ratio:16/9}
 .hero-screenshot.is-playing.show-full-player>iframe{width:100%;left:0}
-@media(max-width:639px){.hero-video-play{top:16px;right:16px;width:96px;height:96px;border-width:5px;box-shadow:0 8px 24px #1a2e5e30,0 0 0 1px #dce3f6}.hero-video-play svg{width:52px;height:52px}.window-address{font-size:12px;gap:6px;padding:6px 0}.window-address svg{width:17px;height:17px}.hero-video-external{font-size:12px;gap:5px}.youtube-logo{width:76px;height:18px}.window-bar:has(.hero-video-external:not([hidden])){grid-template-columns:30px 1fr auto;gap:8px}.window-bar:has(.hero-video-external:not([hidden])) .window-controls{display:flex}.window-bar:has(.hero-video-external:not([hidden])) .window-dots{display:none}.window-bar:has(.hero-video-external:not([hidden])) .window-address{font-size:11px;gap:4px}}
+@media(max-width:639px){.hero-video-play{top:24px;right:24px;width:96px;height:96px;border-width:5px;box-shadow:0 8px 24px #1a2e5e30,0 0 0 1px #dce3f6}.hero-video-play svg{width:52px;height:52px}.window-address{font-size:12px;gap:6px;padding:6px 0}.window-address svg{width:17px;height:17px}.hero-video-external{font-size:12px;gap:5px}.youtube-logo{width:76px;height:18px}.window-bar:has(.hero-video-external:not([hidden])){grid-template-columns:30px 1fr auto;gap:8px}.window-bar:has(.hero-video-external:not([hidden])) .window-controls{display:flex}.window-bar:has(.hero-video-external:not([hidden])) .window-dots{display:none}.window-bar:has(.hero-video-external:not([hidden])) .window-address{font-size:11px;gap:4px}}
 /* Keep the mobile callout in the layout, clear of the video control. */
 @media(max-width:639px){
   .proof-note{position:relative;right:auto;bottom:auto;z-index:1;width:fit-content;max-width:calc(100% - 24px);margin:-22px 12px 0 auto;padding:14px 18px;gap:11px;border-radius:12px;box-shadow:0 10px 24px #172a5214}
@@ -216,4 +216,4 @@
   .proof-note .proof-icon{width:32px;height:32px}
   .proof-icon svg{width:19px}
 }
-@media(prefers-reduced-motion:reduce){.hero-video-play,.hero-video-play:hover,.hero-video-play:focus-visible{transform:rotate(-5deg);transition:none}}
+@media(prefers-reduced-motion:reduce){.hero-video-play,.hero-video-play:hover,.hero-video-play:focus-visible{transform:none;transition:none}}
