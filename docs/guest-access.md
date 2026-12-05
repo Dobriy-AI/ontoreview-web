@@ -1,6 +1,6 @@
 # Guest access
 
-Visitors opening `/app` without a valid session are redirected to `/auth`. This branded entry screen offers sign-in, registration and a native POST form to continue without an account. Signed-in visitors go straight to the application. An existing guest cookie resumes its workspace without extending its expiry. Guest mode also works when OIDC is not configured.
+Visitors opening `/app` without a valid session are redirected to `/auth`. This branded entry screen offers one sign-in or account-creation button leading to the identity provider, and a native POST form to continue without an account. Signed-in visitors go straight to the application. An existing guest cookie resumes its workspace without extending its expiry. Guest mode also works when OIDC is not configured.
 
 Guest workspaces last 24 hours by default. They offer uploads, the complete quality report, comparison, interoperability, the term database and downloads through the same isolated workers as account assessments. The app shows the expiry and links to sign-in. Clearing cookies loses access. Ending a guest session makes its workspace expire immediately. Nothing is publicly shared by entering guest mode.
 
