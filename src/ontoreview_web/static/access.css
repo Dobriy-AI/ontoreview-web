@@ -5,20 +5,20 @@
 .back-link { font-size: 15px; color: var(--secondary); }
 .back-link span { margin-left: 8px; }
 .access-layout { width: min(1200px, calc(100% - 96px)); margin: auto; display: grid; grid-template-columns: 1.08fr 1fr; align-items: stretch; background: white; border: 1px solid #dfe5f2; border-radius: 28px; box-shadow: 0 24px 70px -40px #314e8266; }
-.access-intro { position: relative; display: flex; flex-direction: column; padding: 44px 48px 24px; border-radius: 27px 0 0 27px; background: var(--navy); color: white; }
+.access-intro { position: relative; display: flex; flex-direction: column; justify-content: center; padding: 56px 48px; border-radius: 27px 0 0 27px; isolation: isolate; background: var(--navy); color: white; }
 .access-intro h1 { font-size: clamp(42px, 4.2vw, 58px); line-height: 1.06; letter-spacing: -.045em; }
 .access-intro h1 span { color: var(--accent); }
 .access-intro > p { font-size: 18px; line-height: 1.55; max-width: 430px; margin-top: 24px; color: #b6c1d1; }
 .access-benefits { padding: 0; margin: 28px 0 0; list-style: none; display: grid; gap: 14px; font-size: 16px; color: #e4e9f1; }
 .access-benefits li { display: flex; gap: 12px; align-items: center; }
 .access-benefits li span { display: grid; place-items: center; width: 25px; height: 25px; flex: none; background: #65dfa9; color: #103e2b; border-radius: 50%; font-weight: 700; }
-.access-art { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 252px; margin-top: auto; padding-top: 20px; pointer-events: none; }
-.access-art svg { flex: none; fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
-.access-art-network { width: calc(55% - 6px); height: 234px; color: #36465d; }
-.access-art-hexagon { width: calc(45% - 6px); height: 224px; color: #536147; transform: rotate(12deg); }
-.access-card { min-width: 0; padding: 44px 48px; align-self: start; }
-.access-card-label { display: flex; align-items: center; gap: 12px; color: var(--blue); font-size: 14px; font-weight: 700; margin-bottom: 26px; }
-.access-card-label img { width: 36px; height: 36px; }
+/* The decoration is clipped at the panel corner and takes no layout space. */
+.access-art { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; z-index: -1; }
+.access-art svg { fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.access-art-hexagon { position: absolute; right: 24px; bottom: 24px; width: calc(448px / 1.5); height: calc(448px / 1.5); color: #354231; transform: translate(50%, 50%) rotate(12deg); }
+.access-card { min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 56px 48px; }
+
+
 .access-card h2 { font-size: 44px; line-height: 1.08; letter-spacing: -.045em; margin-bottom: 18px; }
 .access-card > p { font-size: 16px; line-height: 1.55; }
 .access-account-actions { display: grid; margin-top: 26px; }
@@ -39,7 +39,7 @@
 [hidden] { display: none !important; }
 @media (max-width: 1100px) {
   .access-header, .access-footer, .access-layout { width: calc(100% - 64px); }
-  .access-intro { padding: 36px 32px 22px; }
+  .access-intro { padding: 36px 32px; }
   .access-card { padding: 36px 32px; }
   .access-intro h1 { font-size: 46px; }
   .access-card h2 { font-size: 40px; }
@@ -50,13 +50,11 @@
   .access-intro h1 { font-size: 44px; }
   .access-intro > p { font-size: 17px; margin-top: 18px; max-width: 360px; }
   .access-benefits { display: none; }
-  .access-art { height: 164px; padding-top: 12px; margin-top: 18px; gap: 12px; }
-  .access-art-network { width: calc(55% - 6px); height: 152px; }
-  .access-art-hexagon { width: calc(45% - 6px); height: 144px; }
+  .access-art-hexagon { right: 16px; bottom: 16px; width: 192px; height: 192px; }
   .access-card { padding: 32px; }
   .access-card h2 { font-size: 38px; }
   .access-card h2 br { display: none; }
-  .access-card-label { margin-bottom: 20px; }
+
   .access-footer { align-items: flex-start; flex-wrap: wrap; gap: 12px; }
 }
 @media (max-width: 520px) {
@@ -66,7 +64,7 @@
   .back-link { font-size: 13px; max-width: 90px; text-align: right; }
   .back-link span { display: none; }
   .access-layout { border-radius: 20px; }
-  .access-intro { padding: 28px 24px 20px; border-radius: 19px 19px 0 0; }
+  .access-intro { padding: 28px 24px; border-radius: 19px 19px 0 0; }
   .access-intro h1 { font-size: 40px; }
   .access-intro > p { font-size: 16px; }
   .access-card { padding: 28px 24px 32px; }
