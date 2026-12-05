@@ -166,6 +166,30 @@ for (const browserType of [chromium, webkit].filter(b => !process.env.TEST_BROWS
   await sleep(400)
   assert.equal(mobile.requests.length,0,'staff traffic excluded')
   await mobile.context.close()
-  console.log('PASS',browserType.name(),'consent, withdrawal, tabs, expiry, DNT/GPC, redaction, SPA, outcomes, SDK failure, storage failure, alias, mobile')
+  // Matomo defers events during its first 800ms. Revoking consent must also
+  // cancel those sends, including XHR and image fallback when Beacon is absent.
+  for (const transport of ['beacon', 'xhr', 'image']) {
+    const pending = await setup({stored:accepted()})
+    const requestUrl = 'https://matomo.dobriy.ai/matomo.php'
+    if (transport !== 'beacon') await pending.context.addInitScript(() => { navigator.sendBeacon = undefined })
+    await pending.page.goto('https://ontoreview.net/about',{waitUntil:'domcontentloaded'})
+    await wait(()=>pending.requests.some(p=>p.get('action_name')==='OntoReview /about'),'queued consent fixture ready')
+    await pending.page.evaluate(({transport,requestUrl}) => {
+      const tracker = window.Matomo.getTracker(requestUrl, '33')
+      tracker.requireConsent()
+      tracker.setConsentGiven()
+      tracker.disableBrowserFeatureDetection()
+      tracker.setRequestMethod(transport === 'image' ? 'GET' : 'POST')
+      tracker.trackPageView('consented transport fixture')
+      tracker.trackEvent('Video','video-open','queued-withdrawal-regression')
+      tracker.forgetConsentGiven()
+      window.OntoReviewAnalytics.choose(false)
+    },{transport,requestUrl})
+    await pending.page.clock.runFor(2500)
+    await sleep(250)
+    assert.ok(!pending.requests.some(p=>p.get('e_n')==='queued-withdrawal-regression'), transport+' drops events queued before withdrawal')
+    await pending.context.close()
+  }
+  console.log('PASS',browserType.name(),'consent, withdrawal, queued transport cancellation, tabs, expiry, DNT/GPC, redaction, SPA, outcomes, SDK failure, storage failure, alias, mobile')
   await browser.close()
 }

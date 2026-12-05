@@ -18,7 +18,7 @@ No ontology content, filenames, account details, searches, workspace/report IDs,
 
 ## Operations
 
-The locally served `static/matomo.js` is the production service's BSD-3-Clause SDK, fetched on 4 December 2026. Its licence header is preserved. SHA-256: `dbefc0fa9b6b7680a9a1c1e5a0f0cc7c8ae3c41a7b15c206a144963cb36a073d`. Update it deliberately with the Matomo service. CSP permits the existing collector for connections and image fallback, while JavaScript stays same-origin.
+The locally served `static/matomo.js` is the production service's BSD-3-Clause SDK, fetched on 4 December 2026. Its licence header is preserved. Upstream SHA-256: `dbefc0fa9b6b7680a9a1c1e5a0f0cc7c8ae3c41a7b15c206a144963cb36a073d`. A small local patch rechecks consent immediately before Beacon, deferred XHR and image fallback sends. This prevents events queued during the SDK startup delay from leaving after withdrawal. Patched SHA-256: `3ae3897fc2572945c3aa1acc2acbc37e0360ca9f357609d1064e4dc146435a34`. Preserve these guards and run the queued-withdrawal regression when updating the SDK with the Matomo service. CSP permits the existing collector for connections and image fallback, while JavaScript stays same-origin.
 
 Provisioning is idempotent and touches only the OntoReview property. It requires the existing Matomo maintenance context, not a token exposed to the browser:
 
