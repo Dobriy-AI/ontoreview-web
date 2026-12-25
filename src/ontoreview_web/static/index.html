@@ -30,6 +30,7 @@
   <meta name="twitter:image:alt" content="OntoReview. A clearer view of your ontologies and schemas. A quality review card for metadata, structure and consistency.">
   <link rel="stylesheet" href="/presentation/ontoreview.css">
   <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/build.css">
   <script src="/assets/app.js" type="module"></script>
   <link rel="stylesheet" href="/assets/feedback.css">
   <script src="/assets/feedback.js" defer></script>
@@ -88,33 +89,49 @@
           <a href="/auth" class="or-button primary">Sign in to keep your work</a>
         </section>
         <div id="feedback" class="or-notice" role="status" aria-live="polite"></div>
-        <div id="build-view" class="build-columns">
+        <div id="build-view">
           <form id="upload-form">
             <fieldset id="assessment-controls" disabled>
               <section id="upload-panel" class="or-card or-sec">
                 <h2 class="or-h2"><span class="or-step">1</span> Source</h2>
-                <label class="or-label" for="ontology">Ontology file</label>
-                <input id="ontology" name="ontology" type="file" accept=".ttl,.rdf,.owl" required>
-                <p class="or-hint">Choose a Turtle (.ttl) or RDF/XML (.rdf or .owl) file.</p>
-                <p class="or-hint" id="upload-limit"></p>
+                <div class="source-tabs" role="group" aria-label="Source">
+                  <button type="button" aria-pressed="true" id="source-new">Upload file</button>
+                  <button type="button" aria-pressed="false" id="source-saved">Use saved input</button>
+                </div>
+                <div id="file-source">
+                  <label class="review-field" for="ontology">Ontology or schema
+                    <input id="ontology" name="ontology" type="file" accept=".ttl,.rdf,.owl,.xml,.nt,.n3,.jsonld,.yaml,.yml" required>
+                  </label>
+                  <p class="or-hint">Turtle, RDF/XML, N-Triples, N3, JSON-LD with inline contexts or self-contained LinkML YAML.</p>
+                  <p class="or-hint" id="upload-limit"></p>
+                </div>
+                <div id="saved-source" hidden>
+                  <label class="review-field">Original upload<select id="saved-input" required disabled></select></label>
+                  <p class="or-hint">Use the original file from a completed run. Revised copies are available as separate downloads.</p>
+                </div>
               </section>
-              <section class="or-card or-sec">
+              <section class="or-card or-sec output-panel">
                 <h2 class="or-h2"><span class="or-step">2</span> Output</h2>
-                <div class="or-opt or-sel"><span class="or-radio" aria-hidden="true"></span><div><span class="or-label">Quality check only</span><p class="or-hint">Built-in rules, OntoCheck, IRI checks, ROBOT and logical consistency</p></div><span class="or-tag">Report + JSON</span></div>
+                <div id="outputs"></div>
+                <div class="pair-links">
+                  <a href="#compare">Compare versions <span aria-hidden="true">→</span></a>
+                  <a href="#interoperability">Interoperability check <span aria-hidden="true">→</span></a>
+                </div>
+              </section>
+              <section class="or-card or-sec build-settings">
+                <h2 class="or-h2"><span class="or-step">3</span> Settings</h2>
+                <div id="run-options"></div>
+                <div class="tool-actions">
+                  <button class="or-button primary" id="build-submit" type="submit">Run checks</button>
+                  <a href="#settings">Edit defaults</a>
+                </div>
               </section>
             </fieldset>
           </form>
-          <div>
-            <section id="welcome" class="or-card or-sec empty-result">
-              <h2 class="or-h2">No assessment yet</h2>
-              <p class="or-hint">Your workspace is loading. Choose a file to begin once it is ready.</p>
-            </section>
-            <section id="result-placeholder" class="or-card or-sec empty-result" hidden>
-              <h2 class="or-h2">No assessment selected</h2>
-              <p class="or-hint">Choose a source and run checks. Previous assessments are available in Run history.</p>
-              <a href="#history" class="or-button">Open run history</a>
-            </section>
-          </div>
+          <section id="welcome" class="or-card or-sec empty-result">
+            <h2 class="or-h2">Your workspace is loading</h2>
+            <p class="or-hint">Choose a file once it is ready.</p>
+          </section>
         </div>
         <div id="review-view" hidden></div>
         <section id="history-panel" class="or-card or-sec" hidden>

@@ -49,9 +49,14 @@ def test_pair_profiles_run_upstream_without_network_and_retain_input_hashes(tmp_
         sha256(changed).hexdigest(),
     ]
     if profile == "compare":
+        assert {file["name"] for file in result["web"]["artifacts"]} == {
+            "changes.md",
+            "changes.html",
+        }
         assert result["summary"] == {"added": 1, "removed": 0, "modified": 1}
         assert result["changes"]["modified"][0]["iri"].endswith("Report")
     else:
+        assert result["alignment"]["tau"] == 0.5
         assert result["summary"]["align"] == 1
         assert result["summary"]["n_aligned_entities"] == 2
         assert result["summary"]["cdi"] is None

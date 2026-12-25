@@ -2,7 +2,7 @@
 
 A web service companion to [OntoReview](https://github.com/sensein/ontoreview), for assessing ontologies in personal and organisation workspaces.
 
-The service supports Keycloak sign-in, personal and existing organisation workspaces, private S3 uploads, isolated assessment workers and persistent history. Upload a Turtle or RDF/XML ontology and review readable quality findings, affected terms and check coverage. Compare saved versions, assess alignment with a reference ontology, browse terms and download the results. Quality assessment runs built-in rules, local OntoCheck metrics, offline IRI checks, ROBOT reports and HermiT reasoning.
+The service supports Keycloak sign-in, personal and existing organisation workspaces, private S3 uploads, isolated assessment workers and persistent history. Upload RDF or a self-contained LinkML schema, configure checks, review fixes and generate a revised copy. Export a website, portable HTML, Markdown or a MyST project. Compare saved versions, assess reference alignment and browse terms. The [interface map](docs/interface-map.md) covers each original action and its hosted limits.
 
 Available at [ontoreview.net](https://ontoreview.net) and [ontoreview.org](https://ontoreview.org). Both addresses serve the public homepage at `/` and the application at `/app`, sharing the same service and data. Existing application hash bookmarks redirect to `/app`. Sign-in returns to the application, while signing out returns to the homepage.
 
@@ -77,6 +77,6 @@ CI runs the full suite against PostgreSQL on both supported Python versions. Ide
 | `worker.py` | Bounded input staging and one assessment per disposable pod |
 | `settings.py`, `cli.py` | Configuration and explicit operations |
 
-Coverage lists enabled evaluators, failures, skipped metrics and their reasons. ROBOT and HermiT each have a 90-second limit and evaluate only uploaded axioms. Imports, external endpoint checks and OOPS! submissions are disabled. IRI verification uses the bundled vocabulary snapshots and retains their provenance. Older reports keep their original coverage. Use **Run current checks** to save a new assessment from a retained upload.
+Coverage lists enabled evaluators, failures, skipped metrics and their reasons. ROBOT and the selected reasoner (HermiT or ELK) each have a 90-second limit and evaluate only uploaded axioms. Imports, external endpoint checks and OOPS! submissions are disabled. IRI verification uses the bundled vocabulary snapshots and retains their provenance. Older reports keep their original coverage. Use **Run current checks** to save a new assessment from a retained upload.
 
-Organisation creation and invitations, automatic retention cleanup, cancellation, repairs, documentation export, online checks and full model-based CDI/SI scores are not yet available. The [architecture document](docs/architecture.md) describes the implemented boundaries and deployment requirements.
+Organisation creation and invitations, automatic retention cleanup, cancellation, online checks and full model-based CDI/SI scores are not yet available. The [architecture document](docs/architecture.md) describes the implemented boundaries and deployment requirements.

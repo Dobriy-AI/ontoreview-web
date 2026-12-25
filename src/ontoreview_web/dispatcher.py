@@ -163,6 +163,7 @@ class KubernetesWorkers:
                 "sha256": job["source_sha256"],
                 "engine_revision": job["engine_revision"],
                 "profile": job.get("profile", "rules"),
+                "options": job.get("options", {}),
             },
         )
         while time.monotonic() < deadline:

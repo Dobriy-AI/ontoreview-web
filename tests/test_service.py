@@ -211,7 +211,7 @@ def test_size_empty_and_filename_limits(service):
     sign_in(client, db)
     workspace = personal(client)
     assert upload(client, workspace, name="../example.ttl").status_code == 400
-    assert upload(client, workspace, name="example.jsonld").status_code == 415
+    assert upload(client, workspace, name="example.zip").status_code == 415
     assert upload(client, workspace).status_code == 413
     assert upload(client, workspace, data=b"").status_code == 400
     assert not objects.data

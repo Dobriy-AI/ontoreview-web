@@ -20,8 +20,10 @@ from joserfc.errors import JoseError
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
+from .contracts import FORMATS
 from .database import Database, QueueFull, engine_revision
 from .identity import IdentityUnavailable, KeycloakOrganisations
+from .options import BuildOptions, rule_catalog
 from .presentation import brand_asset, navigation_icon, upstream_presentation
 from .reviews import register_reviews
 from .settings import Settings
@@ -47,7 +49,11 @@ def public_job(row):
         "started_at",
         "finished_at",
     )
-    return {key: row[key] for key in fields}
+    return {key: row[key] for key in fields} | {
+        "output": row.get("options", {}).get("build", {}).get("output", "check")
+        if row["profile"] == "rules"
+        else row["profile"]
+    }
 
 
 def create_app(settings=None, *, database=None, storage=None, organisations=None):
@@ -287,6 +293,16 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
         workspace_access(request, workspace_id)
         return {"jobs": [public_job(row) for row in db.history(workspace_id, limit, before)]}
 
+    @app.get("/api/build-options")
+    def build_options(request: Request):
+        current_user(request)
+        return {
+            "rules": rule_catalog(),
+            "defaults": BuildOptions().model_dump(),
+            "formats": FORMATS,
+            "outputs": {row[0]: row[1] for row in upstream_presentation()["FORMATS"]},
+        }
+
     @app.post("/api/workspaces/{workspace_id}/jobs", status_code=201)
     async def upload(
         request: Request, workspace_id: UUID, filename: str = Query(min_length=1, max_length=200)
@@ -300,8 +316,16 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
             or any(ord(c) < 32 for c in filename)
         ):
             raise HTTPException(400, "Choose a simple filename")
-        if Path(filename).suffix.lower() not in {".ttl", ".rdf", ".owl"}:
-            raise HTTPException(415, "Upload Turtle (.ttl) or RDF/XML (.rdf or .owl)")
+        if Path(filename).suffix.lower() not in FORMATS:
+            raise HTTPException(415, "Choose an RDF ontology or a LinkML YAML schema")
+        try:
+            options = BuildOptions.model_validate_json(
+                request.headers.get("x-ontoreview-options", "{}")
+            )
+        except ValueError:
+            raise HTTPException(
+                422, "Invalid build settings. Check the language, appearance and rules."
+            ) from None
         try:
             job = await run_in_threadpool(
                 db.new_job,
@@ -310,6 +334,7 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
                 filename,
                 settings.max_active_per_workspace,
                 settings.max_queued_jobs,
+                options={"build": options.model_dump(exclude_defaults=True)},
                 guest_active_limit=settings.max_guest_active_jobs,
                 guest_job_limit=settings.max_guest_jobs,
             )

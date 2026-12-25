@@ -13,7 +13,17 @@ SCHEMAS = {
     "compare": "ontoreview.web.comparison/1",
     "interoperability": "ontoreview.web.interoperability/1",
 }
-FORMATS = {".ttl": "turtle", ".rdf": "xml", ".owl": "xml"}
+FORMATS = {
+    ".ttl": "turtle",
+    ".rdf": "xml",
+    ".owl": "xml",
+    ".xml": "xml",
+    ".yaml": "linkml",
+    ".yml": "linkml",
+    ".nt": "nt",
+    ".n3": "n3",
+    ".jsonld": "json-ld",
+}
 
 
 def input_limit(profile):

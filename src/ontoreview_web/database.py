@@ -163,6 +163,7 @@ class Database:
         queue_limit=100,
         profile="rules",
         *,
+        options=None,
         guest_active_limit=4,
         guest_job_limit=12,
     ):
@@ -212,8 +213,17 @@ class Database:
             if active or count >= workspace_limit:
                 raise QueueFull()
             return c.execute(
-                "INSERT INTO jobs(id,workspace_id,created_by,state,original_name,source_key,engine_revision,profile) VALUES (%s,%s,%s,'uploading',%s,%s,%s,%s) RETURNING *",
-                (ident, workspace, subject, filename, key, engine_revision(), profile),
+                "INSERT INTO jobs(id,workspace_id,created_by,state,original_name,source_key,engine_revision,profile,options) VALUES (%s,%s,%s,'uploading',%s,%s,%s,%s,%s) RETURNING *",
+                (
+                    ident,
+                    workspace,
+                    subject,
+                    filename,
+                    key,
+                    engine_revision(),
+                    profile,
+                    Jsonb(options or {}),
+                ),
             ).fetchone()
 
     def enqueue(self, ident, size, digest):
@@ -226,7 +236,7 @@ class Database:
     def upload_failed(self, ident):
         with self.pool.connection() as c:
             c.execute(
-                "UPDATE jobs SET state='failed',error_code='upload_failed',finished_at=now() WHERE id=%s AND state='uploading'",
+                "UPDATE jobs SET state='failed',options=options-'fixes',error_code='upload_failed',finished_at=now() WHERE id=%s AND state='uploading'",
                 (ident,),
             )
 
@@ -260,7 +270,7 @@ class Database:
         with self.pool.connection() as c:
             return (
                 c.execute(
-                    "UPDATE jobs SET state='completed',result_key=%s,summary=%s,finished_at=now(),lease_until=NULL WHERE id=%s AND state='running' AND lease_token=%s AND lease_until>now() RETURNING id",
+                    "UPDATE jobs SET state='completed',options=options-'fixes',result_key=%s,summary=%s,finished_at=now(),lease_until=NULL WHERE id=%s AND state='running' AND lease_token=%s AND lease_until>now() RETURNING id",
                     (result_key, Jsonb(summary), ident, lease),
                 ).fetchone()
                 is not None
@@ -279,17 +289,17 @@ class Database:
     def fail(self, ident, lease, code):
         with self.pool.connection() as c:
             c.execute(
-                "UPDATE jobs SET state='failed',error_code=%s,finished_at=now(),lease_until=NULL WHERE id=%s AND state='running' AND lease_token=%s",
+                "UPDATE jobs SET state='failed',options=options-'fixes',error_code=%s,finished_at=now(),lease_until=NULL WHERE id=%s AND state='running' AND lease_token=%s",
                 (code, ident, lease),
             )
 
     def recover_expired(self):
         with self.pool.connection() as c:
             c.execute(
-                "UPDATE jobs SET state='failed',error_code='worker_timeout',finished_at=now() WHERE state='running' AND lease_until<now()"
+                "UPDATE jobs SET state='failed',options=options-'fixes',error_code='worker_timeout',finished_at=now() WHERE state='running' AND lease_until<now()"
             )
             c.execute(
-                "UPDATE jobs SET state='failed',error_code='upload_interrupted',finished_at=now() WHERE state='uploading' AND created_at<now()-interval '15 minutes'"
+                "UPDATE jobs SET state='failed',options=options-'fixes',error_code='upload_interrupted',finished_at=now() WHERE state='uploading' AND created_at<now()-interval '15 minutes'"
             )
             c.execute("DELETE FROM sessions WHERE expires_at<now()")
 

@@ -105,7 +105,7 @@ def test_malformed_input_is_an_error(tmp_path):
 
 
 def test_unsupported_input_is_rejected(tmp_path):
-    source = tmp_path / "ontology.jsonld"
+    source = tmp_path / "ontology.zip"
     source.write_text("{}")
     with pytest.raises(ValueError, match="local"):
         assess(source)

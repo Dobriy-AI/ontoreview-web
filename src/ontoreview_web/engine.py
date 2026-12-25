@@ -11,28 +11,77 @@ import json
 import os
 import shutil
 import tempfile
+from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import UTC, datetime
 from hashlib import sha256
 from importlib.metadata import entry_points
 from pathlib import Path
 
+from .contracts import FORMATS as INPUT_FORMATS
 from .contracts import SCHEMAS, unpack_inputs
+from .options import Alignment, JobOptions
+from .outputs import add_file, fit_result, review_outputs
 
 RESULT_SCHEMA = "ontoreview.evaluation/1"
-INPUT_FORMATS = {".ttl": "turtle", ".rdf": "xml", ".owl": "xml"}
 
 
-def assess(source: Path) -> dict:
-    """Run upstream local checks without discovering local configuration.
+@contextmanager
+def temporary_terms():
+    # Upstream OR029's fixer constructs its own Config. A worker runs exactly
+    # one job, so point that fallback at the same isolated database too.
+    previous = os.environ.get("ONTOREVIEW_IRI_DB")
+    with tempfile.TemporaryDirectory(prefix="iri-") as directory:
+        try:
+            path = str(Path(directory) / "terms.sqlite3")
+            os.environ["ONTOREVIEW_IRI_DB"] = path
+            yield path
+        finally:
+            if previous is None:
+                os.environ.pop("ONTOREVIEW_IRI_DB", None)
+            else:
+                os.environ["ONTOREVIEW_IRI_DB"] = previous
 
-    Caller supplies a local Turtle or RDF/XML file. Extensions determine format,
-    so an OWL file encoded as Turtle must use .ttl. Imports and network checks
-    remain disabled. ROBOT and HermiT evaluate only the uploaded axioms.
-    """
+
+def validate_local(source):
+    """Do not resolve file references or remote JSON-LD contexts in an upload."""
+    suffix = source.suffix.lower()
+    if suffix in (".yaml", ".yml"):
+        import yaml
+        from ontoreview.linkml import is_linkml_file
+
+        schema = yaml.safe_load(source.read_text("utf-8"))
+        if not isinstance(schema, dict) or not is_linkml_file(source):
+            raise ValueError("Expected a LinkML schema")
+        imports = schema.get("imports") or []
+        if not isinstance(imports, list):
+            imports = [imports]
+        if any(not isinstance(imp, str) or not imp.startswith("linkml:") for imp in imports):
+            raise ValueError("Use a self-contained LinkML schema")
+    elif suffix == ".jsonld":
+
+        def check(value, context=False):
+            if isinstance(value, list):
+                for child in value:
+                    check(child, context)
+            elif isinstance(value, dict):
+                for key, child in value.items():
+                    if key == "@import":
+                        raise ValueError("JSON-LD imports are unavailable")
+                    check(child, key == "@context")
+            elif context and value is not None:
+                raise ValueError("Use an inline JSON-LD context")
+
+        check(json.loads(source.read_text("utf-8")))
+
+
+def assess(source: Path, options: JobOptions | None = None) -> dict:
+    """Run a bounded upstream review with no configuration discovery or network imports."""
+    options = options or JobOptions()
+    preferences = options.build
     source = source.resolve(strict=True)
     if not source.is_file() or source.suffix.lower() not in INPUT_FORMATS:
-        raise ValueError("Expected a local .ttl, .rdf or .owl ontology file")
+        raise ValueError("Expected a local RDF or LinkML file")
     if entry_points(group="ontoreview.plugins"):
         raise RuntimeError("The worker environment must not contain OntoReview plugins")
 
@@ -42,9 +91,7 @@ def assess(source: Path) -> dict:
 
     from ontoreview.cli_evaluate import result_dict
     from ontoreview.config import Config
-    from ontoreview.loader import load_ontology
-    from ontoreview.model.extract import extract
-    from ontoreview.quality_checks import run_checks
+    from ontoreview.fixes import FixSession
     from ontoreview.quality_checks.iri import check_iris
     from ontoreview.quality_checks.logical_consistency import run_reasoner
     from ontoreview.quality_checks.ontocheck import check_ontocheck
@@ -53,7 +100,28 @@ def assess(source: Path) -> dict:
     from rdflib import Graph
     from rdflib.namespace import OWL
 
+    validate_local(source)
     config = Config(
+        **preferences.model_dump(
+            include={
+                "layout",
+                "require_metadata",
+                "include_individuals",
+                "include_external",
+                "include_annotation_properties",
+                "include_used_annotation_properties",
+                "standalone",
+                "llm",
+                "sections",
+                "ui",
+            }
+        ),
+        checks={
+            "disable": [key for key, v in preferences.rules.items() if v == "off"],
+            "severity": {key: v for key, v in preferences.rules.items() if v != "off"},
+        },
+        languages=[preferences.language],
+        deploy_files=False,
         source=str(source),
         format=INPUT_FORMATS[source.suffix.lower()],
         root=str(source.parent),
@@ -63,13 +131,13 @@ def assess(source: Path) -> dict:
         competency_questions=[],
         ai={"enabled": False},
         evaluation={
-            "robot": "on",
-            "reasoner": "hermit",
+            "robot": "on" if preferences.robot else "off",
+            "reasoner": preferences.reasoner,
             "reasoner_timeout": 90,
             "oops": "off",
-            "ontocheck": "on",
+            "ontocheck": "on" if preferences.ontocheck else "off",
             "ontocheck_network": False,
-            "iri_checks": "on",
+            "iri_checks": "on" if preferences.iri_checks else "off",
             "iri_network": False,
             "reuse_online": False,
             "reuse_wikidata": False,
@@ -80,58 +148,67 @@ def assess(source: Path) -> dict:
         },
     )
     started = datetime.now(UTC)
-    loaded = load_ontology(source, fmt=config.format, load_imports=False)
-    ontology = extract(loaded, config)
-    # OR029 opens the term cache during the built-in checks. Both it and the
-    # IRI evaluator must use the same disposable database for this upload.
-    with tempfile.TemporaryDirectory(prefix="iri-") as scratch:
-        config.evaluation.iri_db = str(Path(scratch) / "terms.sqlite3")
-        report = run_checks(ontology, loaded.graph, config)
-        report.external.append(
-            check_iris(loaded.graph, config.evaluation, source.name, ontology.namespace)
-        )
-    iri = report.external[-1]
-    iri.provenance["database"] = None
-    iri.provenance["run_id"] = None
-    iri.scope = "Uploaded ontology and bundled vocabulary snapshots. Network lookups are disabled."
-    config.evaluation.iri_db = None
-    # OntoCheck otherwise attempts an NLTK download on first import.
-    from nltk.data import find
+    with temporary_terms() as db_path:
+        config.evaluation.iri_db = db_path
+        session = FixSession(source, config=config)
+        report, ontology, loaded = session.report, session.onto, session.loaded
+        selected = {"rules"}
+        if preferences.iri_checks:
+            selected.add("iri")
+            iri = check_iris(loaded.graph, config.evaluation, source.name, ontology.namespace)
+            iri.provenance["database"] = None
+            iri.provenance["run_id"] = None
+            iri.scope = (
+                "Uploaded ontology and bundled vocabulary snapshots. Network lookups are disabled."
+            )
+            report.external.append(iri)
+        if preferences.ontocheck:
+            selected.add("ontocheck")
+            # Avoid a network download if the bundled spelling dictionary is missing.
+            from nltk.data import find
 
-    try:
-        find("corpora/stopwords/english")
-    except LookupError:
-        report.external.append(
-            new_report("ontocheck", error="The bundled spelling dictionary is unavailable.")
-        )
-    else:
-        report.external.append(check_ontocheck(loaded.graph, config.evaluation, source))
+            try:
+                find("corpora/stopwords/english")
+            except LookupError:
+                report.external.append(
+                    new_report("ontocheck", error="The bundled spelling dictionary is unavailable.")
+                )
+            else:
+                report.external.append(check_ontocheck(loaded.graph, config.evaluation, source))
 
-    # OWLAPI follows owl:imports independently of the RDF loader. Strip only
-    # import declarations from its disposable input, preserving the graph used
-    # by built-in and IRI checks and the original upload/hash.
-    robot_graph = Graph()
-    for triple in loaded.graph:
-        if triple[1] != OWL.imports:
-            robot_graph.add(triple)
-    if shutil.which("robot"):
-        report.external.extend(
-            [
-                run_robot(robot_graph, timeout=90, pull=False),
-                run_reasoner(robot_graph, reasoner="hermit", timeout=90, pull=False),
-            ]
-        )
-    else:
-        report.external.extend(
-            new_report(tool, error="The service's ROBOT runtime is unavailable.")
-            for tool in ("robot", "reasoner")
-        )
+        # OWLAPI follows owl:imports independently of the RDF loader.
+        if preferences.robot or preferences.reasoner != "off":
+            robot_graph = Graph()
+            for triple in loaded.graph:
+                if triple[1] != OWL.imports:
+                    robot_graph.add(triple)
+            for name, enabled in (
+                ("robot", preferences.robot),
+                ("reasoner", preferences.reasoner != "off"),
+            ):
+                if not enabled:
+                    continue
+                selected.add(name)
+                if not shutil.which("robot"):
+                    item = new_report(name, error="The service's ROBOT runtime is unavailable.")
+                elif name == "robot":
+                    item = run_robot(robot_graph, timeout=90, pull=False)
+                else:
+                    item = run_reasoner(
+                        robot_graph, reasoner=preferences.reasoner, timeout=90, pull=False
+                    )
+                report.external.append(item)
+
+        web = {"options": preferences.model_dump()}
+        review_outputs(session, options, web)
+        config.evaluation.iri_db = None
+    reasoner = "ELK" if preferences.reasoner == "elk" else "HermiT"
     result = result_dict(
         str(source),
         ontology,
         report,
         config,
-        {"rules", "iri", "ontocheck", "robot", "reasoner"},
+        selected,
         started,
         datetime.now(UTC),
     )
@@ -144,7 +221,7 @@ def assess(source: Path) -> dict:
         "iri": "IRI syntax, ontology headers and bundled vocabulary lookups. Online resolution is disabled.",
         "ontocheck": "Local labeling, structural and naming metrics. Endpoint checks and class search are not configured.",
         "robot": "ROBOT 1.9.11 standard report. Uploaded axioms only, 90-second limit.",
-        "reasoner": "HermiT via ROBOT 1.9.11. Uploaded axioms only, 90-second limit.",
+        "reasoner": f"{reasoner} via ROBOT 1.9.11. Uploaded axioms only, 90-second limit.",
         "oops": "External ontology submission is not enabled.",
         "cdi": "Full CDI needs a generality model. Reference alignment is available in Interoperability.",
         "si": "Scientific interoperability needs domain models and reference data that are not configured.",
@@ -152,8 +229,11 @@ def assess(source: Path) -> dict:
     for name, evaluation in result["evaluations"].items():
         evaluation["scope"] = details[name]
         if evaluation["status"] == "off":
-            evaluation["reason"] = details[name]
+            evaluation["reason"] = (
+                details[name] if name in {"oops", "cdi", "si"} else "Disabled in check settings."
+            )
     result["web"] = {
+        **web,
         "schema": "ontoreview.web.terms/1",
         "terms": [
             {
@@ -166,16 +246,19 @@ def assess(source: Path) -> dict:
             for t in ontology.terms.values()
         ],
     }
+    fit_result(result)
     return result
 
 
-def analyse_pair(source: Path, profile: str) -> dict:
+def analyse_pair(source: Path, profile: str, alignment: Alignment | None = None) -> dict:
     """Run the upstream comparison or local-reference CDI engine inside a worker."""
     os.environ["DO_NOT_TRACK"] = "1"
     os.environ["ONTOREVIEW_TELEMETRY"] = "off"
     if profile not in {"compare", "interoperability"}:
         raise ValueError("Unsupported pair analysis")
     paths, inputs = unpack_inputs(source)
+    for path in paths:
+        validate_local(path)
     result = {
         "schema": SCHEMAS[profile],
         "inputs": inputs,
@@ -188,15 +271,40 @@ def analyse_pair(source: Path, profile: str) -> dict:
         from ontoreview.loader import load_ontology
 
         loaded = [load_ontology(p, fmt=INPUT_FORMATS[p.suffix], load_imports=False) for p in paths]
-        changes = compare(*loaded, config=Config(reason=False, plugins=[])).to_dict()
+        changelog = compare(*loaded, config=Config(reason=False, plugins=[]))
+        changes = changelog.to_dict()
+        web = result["web"] = {}
         result.update(changes=changes, summary=changes["summary"])
+        for name, render in (
+            ("changes.md", changelog.to_markdown),
+            ("changes.html", changelog.to_html),
+        ):
+            try:
+                add_file(web, name, render().encode())
+            except ValueError:
+                web.setdefault("notes", []).append(name + " exceeds the export size limit.")
+        fit_result(result)
     else:
+        from ontoreview.loader import load_ontology as load_rdf
         from ontoreview.quality_checks.cdi.core import LocalFileSource, evaluate, load_ontology
 
-        ontology = load_ontology(paths[0], namespace="auto")
+        for index, path in enumerate(paths):
+            if INPUT_FORMATS[path.suffix] not in ("xml", "turtle"):
+                graph = load_rdf(path, fmt=INPUT_FORMATS[path.suffix], load_imports=False).graph
+                paths[index] = path.with_suffix(".ttl")
+                graph.serialize(destination=paths[index], format="turtle")
+        alignment = alignment or Alignment()
+        result["alignment"] = alignment.model_dump()
+        ontology = load_ontology(
+            paths[0], namespace="auto", include_properties=not alignment.classes_only
+        )
         score, entities, references, matches = evaluate(
             ontology,
-            [LocalFileSource(paths[1])],
+            [LocalFileSource(paths[1], c_lex=alignment.c_lex)],
+            tau=alignment.tau,
+            rho_sub=alignment.rho_sub,
+            gamma=alignment.gamma,
+            k_max=alignment.k_max,
             backend=None,
             verbose=False,
         )

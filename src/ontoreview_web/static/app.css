@@ -44,7 +44,6 @@ main { min-width: 0; }
 .or-pagehead { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 88px; }
 .heading-group { display: flex; gap: 12px; align-items: center; }
 .menu-toggle { display: none; }
-.build-columns { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 16px; }
 form, fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 fieldset { display: grid; gap: 16px; }
 .or-sec .or-h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
@@ -103,7 +102,6 @@ summary { cursor: pointer; }
 .statement { font-family: ui-monospace, monospace; font-size: 12px; white-space: pre-wrap; }
 #review-view .or-sec > .or-button { margin: 0 10px 8px 0; }
 #review-view .or-hint, #review-view h2 { overflow-wrap: anywhere; }
-@media (max-width: 1100px) { .build-columns { grid-template-columns: 1fr; } }
 @media (max-width: 900px) {
   .service-shell { display: block; }
   .service-shell > aside { position: fixed; width: 232px; z-index: 20; transform: translateX(-100%); visibility: hidden; }

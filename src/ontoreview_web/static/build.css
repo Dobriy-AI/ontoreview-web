@@ -1,0 +1,68 @@
+/* Extend the original OntoReview card and option styles. */
+.revision-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: #e4faf1; color: #15553f; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+.revision-summary .or-hint { color: #235d4a; margin: 4px 0 0; }
+.revision-summary .or-button { min-height: 42px; border-radius: 7px; }
+#review-view .or-sec > .or-button, #upload-button { border-radius: 7px; min-height: 40px; }
+#assessment-controls .or-card, #review-view .or-card { min-width: 0; }
+#assessment-controls .or-hint, #review-view .or-hint { font-size: 13px; }
+#assessment-controls .or-label { font-size: 14px; }
+#build-view { display: block; }
+#assessment-controls { grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); align-items: start; gap: 20px; }
+#upload-panel, .build-settings { grid-column: 1; }
+.output-panel { grid-column: 2; grid-row: 1 / span 2; }
+#outputs { display: grid; gap: 10px; }
+#outputs .or-opt { min-height: 78px; padding: 14px; cursor: pointer; }
+#outputs .or-hint, .rule-row .or-hint { display: block; margin-top: 4px; line-height: 1.5; }
+#outputs .or-opt:focus-within { outline: 2px solid var(--or-primary); outline-offset: 2px; }
+.source-tabs { display: flex; gap: 4px; background: var(--or-line-2); padding: 4px; border-radius: 9px; margin-bottom: 16px; }
+.source-tabs button { flex: 1; border: 0; border-radius: 6px; background: transparent; padding: 9px 4px; color: var(--or-ink-2); font-size: 13px; font-weight: 600; cursor: pointer; }
+.source-tabs button[aria-pressed=true] { color: var(--or-primary); background: white; box-shadow: 0 1px 5px #111f4212; }
+#file-source .or-hint { margin: 4px 0; line-height: 1.5; }
+#outputs input, .tool-tick input, .fix-row > input { width: 18px; height: 18px; flex: none; accent-color: var(--or-primary); margin: 0; cursor: pointer; }
+.pair-links { display: grid; gap: 10px; margin-top: 18px; }
+.pair-links a { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-radius: 8px; background: var(--or-line-2); font-size: 14px; font-weight: 600; text-decoration: none; }
+.pair-links a:hover { background: var(--or-primary-soft); }
+.tool-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 16px 0 4px; font-size: 14px; }
+.tool-actions .or-button { border-radius: 7px; min-height: 42px; overflow-wrap: anywhere; max-width: 100%; }
+#build-submit { min-width: 150px; margin-right: auto; }
+.option-group { border-top: 1px solid var(--or-line); font-size: 14px; min-width: 0; }
+.option-group > summary { color: var(--or-ink); padding: 15px 0; cursor: pointer; font-weight: 600; }
+.option-group > summary::marker, .fix-row summary::marker { color: var(--or-primary); }
+.option-group[open] { padding-bottom: 12px; }
+.option-group > p { line-height: 1.55; margin: 6px 0; }
+.tool-grid, .tick-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr)); gap: 0 14px; }
+.tool-tick { display: flex; gap: 10px; align-items: center; min-height: 36px; cursor: pointer; }
+.rule-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--or-line); }
+.rule-row > span { flex: 1 1 210px; }
+.rule-row strong { font-size: 13px; font-weight: 600; }
+.review-field select, .option-group select, .option-group textarea, .option-group input[type=color] { font: inherit; max-width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--or-input); border-radius: 8px; color: var(--or-ink); background: var(--or-card); }
+.review-field select, .option-group textarea { width: 100%; }
+.option-group textarea { min-height: 90px; resize: vertical; }
+.option-group input[type=color] { padding: 4px 6px; width: 100%; cursor: pointer; }
+.tool-note { background: #f7facf; color: #414914; border-radius: 8px; padding: 12px 16px; line-height: 1.6; font-size: 14px; }
+.fix-review { border: 0; }
+.fix-review > summary { padding: 0; font-size: 17px; }
+.fix-review[open] > summary { margin-bottom: 16px; }
+.fix-list { margin: 14px 0; }
+.fix-row { display: flex; gap: 12px; padding: 15px 0; border-top: 1px solid var(--or-line); align-items: flex-start; }
+.fix-row details { flex: 1; min-width: 0; }
+.fix-row summary { font-weight: 600; cursor: pointer; line-height: 1.5; overflow-wrap: anywhere; }
+.fix-row small { display: block; color: var(--or-muted); margin-top: 6px; font-weight: 400; }
+.fix-badge { display: inline-block; font-size: 12px; font-weight: 500; border-radius: 6px; padding: 2px 7px; margin-left: 10px; background: var(--or-primary-soft); color: var(--or-primary); }
+.fix-badge.safe { background: #d7f9ec; color: #135c47; }
+.fix-editor { overflow-wrap: anywhere; padding: 2px 0 0; }
+.fix-editor code { display: block; padding: 8px; font-size: 12px; white-space: pre-wrap; }
+.diff-add { background: #ecfcf5; color: #125942; }
+.diff-remove { background: #fff0ef; color: #913427; }
+@media (max-width: 1060px) {
+  #assessment-controls { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .output-panel { grid-column: 1; grid-row: auto; }
+  #outputs .or-opt { min-height: 66px; padding: 12px; }
+}
+@media (max-width: 620px) {
+  .tool-actions .or-button, .tool-actions select, #review-view .or-sec > .or-button, .revision-summary .or-button { width: 100%; min-height: 44px; }
+  #outputs .or-tag { display: none; }
+  .review-field select, .option-group select, .option-group textarea { font-size: 16px; }
+  .rule-row select { width: 100%; }
+  .tool-tick { min-height: 44px; }
+}

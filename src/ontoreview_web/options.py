@@ -1,0 +1,108 @@
+"""Allowlist for the subset of upstream settings available in an isolated job."""
+
+from functools import cache
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+Language = Annotated[str, StringConstraints(pattern=r"^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})?$")]
+FieldValue = Annotated[str, StringConstraints(max_length=4000, pattern=r"^[^\x00]*$")]
+Section = Literal[
+    "introduction",
+    "metadata",
+    "overview",
+    "graph",
+    "namespaces",
+    "terms",
+    "provenance",
+    "citation",
+    "serializations",
+]
+
+
+@cache
+def rule_catalog():
+    from ontoreview.quality_checks import REGISTRY, rules  # noqa: F401
+
+    return {
+        r.id: {"title": r.title, "severity": r.severity, "description": r.description}
+        for r in REGISTRY
+    }
+
+
+class Options(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class Appearance(Options):
+    term_index: Literal["sidebar", "section", "both", "none"] = "sidebar"
+    font: Literal["serif", "sans"] = "serif"
+    width: Literal["normal", "wide"] = "wide"
+    graph_notation: Literal["vowl", "uml"] = "vowl"
+    graph_layout: Literal["auto", "hierarchy", "force", "concentric"] = "auto"
+    section_numbers: bool = True
+    sidebar_expanded: bool = False
+    graph_individuals: bool = True
+    graph_property_edges: bool = True
+    accent: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+
+
+class BuildOptions(Options):
+    output: Literal["check", "single", "site", "markdown", "myst"] = "check"
+    reasoner: Literal["hermit", "elk", "off"] = "hermit"
+    robot: bool = True
+    iri_checks: bool = True
+    ontocheck: bool = True
+    rules: dict[str, Literal["off", "error", "warning", "info"]] = Field(
+        default_factory=dict, max_length=100
+    )
+    layout: Literal["single", "multi"] = "single"
+    language: Language = "en"
+    require_metadata: bool = True
+    include_annotation_properties: bool = True
+    include_individuals: bool = True
+    include_used_annotation_properties: bool = True
+    include_external: bool = True
+    llm: bool = True
+    standalone: bool = True
+    sections: dict[Section, bool] = Field(default_factory=dict)
+    ui: Appearance = Field(default_factory=Appearance)
+
+    @model_validator(mode="after")
+    def known_rules(self):
+        if self.rules and self.rules.keys() - rule_catalog().keys():
+            raise ValueError("Unknown rule")
+        return self
+
+
+class Decision(Options):
+    id: str = Field(pattern=r"^[0-9a-f]{12}$")
+    fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
+    option: int = Field(default=0, ge=0, le=999)
+    values: dict[
+        Annotated[str, StringConstraints(max_length=250, pattern=r"^[^\x00]+$")], FieldValue
+    ] = Field(default_factory=dict, max_length=64)
+
+
+class Alignment(Options):
+    classes_only: bool = False
+    tau: float = Field(default=0.5, ge=0, le=1)
+    c_lex: float = Field(default=0.9, ge=0, le=1)
+    rho_sub: float = Field(default=0.8, gt=0, le=1)
+    gamma: float = Field(default=0.8, gt=0, le=1)
+    k_max: int = Field(default=3, ge=0, le=6)
+
+
+class JobOptions(Options):
+    alignment: Alignment = Field(default_factory=Alignment)
+    build: BuildOptions = Field(default_factory=BuildOptions)
+    fixes: list[Decision] = Field(default_factory=list, max_length=250)
+
+    @model_validator(mode="after")
+    def bounded(self):
+        if (
+            len({d.id for d in self.fixes}) != len(self.fixes)
+            or len(self.model_dump_json().encode()) > 65536
+        ):
+            raise ValueError("Duplicate decisions or options too large")
+        return self

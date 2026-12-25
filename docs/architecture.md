@@ -29,13 +29,19 @@ Cookies are host-only, HttpOnly and Secure on HTTPS. Each server-side session is
 
 The API rejects unknown hosts and requires same-origin requests for mutations. It does not enable cross-origin API access. Use a separate loopback-only configuration for local HTTP. In production, preserve the public Host header through ingress. Health probes must also supply an allowed Host header. The application does not trust arbitrary forwarded headers.
 
+## Hosted builds
+
+The browser sends allowlisted settings with the original file in the X-OntoReview-Options header or in an analysis request for an authorized stored input. File data stays separate from settings. Only the worker parses the ontology. Migration 003 adds a JSONB options column with the existing default behavior. Field values for pending edits are transient job data and are removed from the column on completion or failure. They are never exposed in history.
+
+The worker regenerates proposed edits against the original source and settings. It checks each decision against a fingerprint of the suggestion, fields and options before writing a separate version, patch and record. A documentation build after accepted edits uses that version. Each generated file is limited to 8 MiB and the entire stored result, including base64 downloads, to 16 MiB. Optional exports can be omitted to retain a usable assessment. The browser result endpoint returns only the file names and sizes. The attachment endpoint rechecks membership and forces a non-executable download. A complete JSON download from the object store includes the data.
+
 ## Storage ownership
 
 | Store | Contents | Authority |
 | --- | --- | --- |
 | Keycloak | Accounts, organisations, memberships | Identity and access |
-| Dedicated PostgreSQL | Hashed sessions, workspace references, jobs, hashes, engine revision, summary and object keys | Durable state |
-| Private S3 bucket | Original ontology files and JSON results | File bytes |
+| Dedicated PostgreSQL | Hashed sessions, workspace references, jobs, build settings, pending fix choices, hashes, engine revision, summary and object keys | Durable state |
+| Private S3 bucket | Original ontology files and JSON results with private downloads | File bytes |
 | Temporary storage | Bounded upload buffering and disposable worker files | Execution only |
 
 S3 keys are assigned by the server as `workspaces/{workspace}/jobs/{job}/input.ext`. Browser-supplied names do not control object paths. Downloads require a fresh workspace access check, then redirect to a signed attachment URL valid for 60 seconds. Such a URL remains usable until it expires, even if membership is revoked in that interval.
@@ -50,7 +56,7 @@ The implemented upload path is:
 
 1. Validate the session and selected workspace membership.
 2. Reserve an upload record transactionally, enforcing one active job per user, three per workspace and 100 globally by default.
-3. Stream at most 10 MiB of Turtle or RDF/XML into temporary storage, then store it privately in S3.
+3. Stream at most 10 MiB of RDF or self-contained LinkML into temporary storage, then store it privately in S3.
 4. Record its hash and size, then transition the job to queued.
 
 The web process does not parse RDF or evaluate ontologies. Queue claims use PostgreSQL row locks with `SKIP LOCKED`. Completion requires the current unexpired lease. History and job state survive an API restart.
@@ -61,7 +67,7 @@ The dispatcher stages input and retrieves output through Kubernetes exec, using 
 
 Worker network isolation requires the deployment to deny all ingress and egress for pods labelled `app=ontoreview-assessment`. Kubernetes manifests alone do not establish that the network plugin enforces these rules. Verify blocked public, cluster and DNS connections in the actual cluster. The dispatcher needs namespaced access to create, inspect and delete Jobs, list pods and execute commands in them. The API needs no Kubernetes privileges. Run one dispatcher initially. Cancellation and automatic cleanup of stale output objects remain future work.
 
-The quality adapter runs built-in rules, OntoCheck, offline IRI validation, ROBOT reports and HermiT reasoning. ROBOT 1.9.11 and NLTK stopwords are checksum-verified at image build time. Each ROBOT command has a 90-second timeout. Imports, network lookups, OOPS!, AI, telemetry and configuration discovery remain disabled. An import-free copy of the graph goes to OWLAPI, while rules and IRI checks retain import declarations. Reasoning therefore covers uploaded axioms only. The IRI cache lives in a temporary directory and is deleted after evaluation. Its vocabulary provenance stays in the result. Missing runtime dependencies are explicit evaluator failures. The adapter rejects unexpected installed plugins and adds a term inventory under the versioned `web` extension. Older saved results retain their original coverage. A user can rerun the retained input to create a new assessment without another upload.
+The quality adapter runs built-in rules, OntoCheck, offline IRI validation, ROBOT reports and HermiT or ELK reasoning. ROBOT 1.9.11 and NLTK stopwords are checksum-verified at image build time. Each ROBOT command has a 90-second timeout. Imports, network lookups, OOPS!, AI, telemetry and configuration discovery remain disabled. An import-free copy of the graph goes to OWLAPI, while rules and IRI checks retain import declarations. Reasoning therefore covers uploaded axioms only. The IRI cache lives in a temporary directory and is deleted after evaluation. Its vocabulary provenance stays in the result. Missing runtime dependencies are explicit evaluator failures. The adapter rejects unexpected installed plugins and adds a term inventory under the versioned `web` extension. Older saved results retain their original coverage. A user can rerun the retained input to create a new assessment without another upload.
 
 `POST /api/workspaces/{id}/analyses` accepts only saved run IDs and an allowlisted profile. Both inputs must be completed quality runs in the currently authorized workspace. Quotas apply before storage reads. Each comparison or alignment job owns a JSON snapshot of the two inputs, including their names, IDs and hashes. It does not depend on the lifetime of earlier jobs. Deleting the original run therefore does not delete copies in a comparison. The Help screen explains this ownership.
 
@@ -81,4 +87,4 @@ Configuration uses `ONTOWEB_` environment variables or an explicitly supplied pr
 
 The container image is built from the locked dependencies and runs as an unprivileged user. Pin the same immutable image digest for the API, dispatcher and workers. Configure TLS ingress, both allowed origins, private storage, exact identity callbacks and a dedicated database in the infrastructure repository. Run migrations before serving requests. Keep database and object-store recovery procedures with the deployment.
 
-Deployment acceptance covers login on both domains, shared workspace history, a real upstream assessment, original and result downloads, deletion and worker isolation. Organisation management, repairs, documentation exports and additional evaluators remain separate increments.
+Deployment acceptance covers login on both domains, shared workspace history, a real upstream assessment, original and result downloads, deletion and worker isolation. The [interface map](interface-map.md) lists the supported settings, output choices and remaining local workflows.

@@ -1,7 +1,9 @@
 """Authenticated review results and jobs created from saved ontology inputs."""
 
+import base64
 import io
 import json
+import re
 import sqlite3
 from contextlib import closing
 from functools import cache
@@ -9,11 +11,12 @@ from hashlib import sha256
 from typing import Literal
 from uuid import UUID
 
-from fastapi import HTTPException, Query, Request
+from fastapi import HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 
 from .contracts import MAX_RESULT, SCHEMAS, bundle_inputs
-from .database import QueueFull
+from .database import QueueFull, engine_revision
+from .options import Alignment, JobOptions
 
 
 @cache
@@ -30,11 +33,12 @@ class AnalysisRequest(BaseModel):
     profile: Literal["rules", "compare", "interoperability"]
     source_job_id: UUID
     reference_job_id: UUID | None = None
+    options: JobOptions | None = None
+    alignment: Alignment | None = None
 
 
 def register_reviews(app, db, objects, settings, workspace_access, current_user, public_job):
-    @app.get("/api/workspaces/{workspace_id}/jobs/{job_id}/result")
-    def result(request: Request, workspace_id: UUID, job_id: UUID):
+    def read_result(request: Request, workspace_id: UUID, job_id: UUID):
         workspace_access(request, workspace_id)
         row = db.job(workspace_id, job_id)
         if not row or row["state"] != "completed" or not row["result_key"]:
@@ -48,6 +52,32 @@ def register_reviews(app, db, objects, settings, workspace_access, current_user,
             return document
         except Exception:
             raise HTTPException(503, "The result could not be loaded. Please retry.") from None
+
+    @app.get("/api/workspaces/{workspace_id}/jobs/{job_id}/result")
+    def result(request: Request, workspace_id: UUID, job_id: UUID):
+        document = read_result(request, workspace_id, job_id)
+        for item in document.get("web", {}).get("artifacts", []):
+            item.pop("data", None)
+        return document
+
+    @app.get("/api/workspaces/{workspace_id}/jobs/{job_id}/artifacts/{index}")
+    def artifact(request: Request, workspace_id: UUID, job_id: UUID, index: int):
+        document = read_result(request, workspace_id, job_id)
+        artifacts = document.get("web", {}).get("artifacts", [])
+        if not 0 <= index < len(artifacts) or not re.fullmatch(
+            r"[a-zA-Z0-9][a-zA-Z0-9_.-]{1,79}", artifacts[index]["name"]
+        ):
+            raise HTTPException(404, "File not found")
+        item = artifacts[index]
+        return Response(
+            base64.b64decode(item["data"], validate=True),
+            media_type="application/octet-stream",
+            headers={
+                "Content-Disposition": 'attachment; filename="' + item["name"] + '"',
+                "X-Content-Type-Options": "nosniff",
+                "Cache-Control": "private, no-store",
+            },
+        )
 
     @app.post("/api/workspaces/{workspace_id}/analyses", status_code=201)
     def analyse(request: Request, workspace_id: UUID, body: AnalysisRequest):
@@ -64,6 +94,20 @@ def register_reviews(app, db, objects, settings, workspace_access, current_user,
         rows = [db.job(workspace_id, ident) for ident in ids]
         if any(not row or row["profile"] != "rules" or row["state"] != "completed" for row in rows):
             raise HTTPException(404, "A completed ontology run was not found in this workspace")
+        if body.profile != "rules" and body.options is not None:
+            raise HTTPException(422, "Build settings apply to a single input")
+        options = body.options or JobOptions()
+        if options.alignment != Alignment() or (
+            body.alignment is not None and body.profile != "interoperability"
+        ):
+            raise HTTPException(422, "Alignment settings require an interoperability run")
+        if body.alignment:
+            options.alignment = body.alignment
+        if options.fixes:
+            if rows[0]["engine_revision"] != engine_revision():
+                raise HTTPException(409, "Run current checks before applying fixes")
+            # Regenerate suggestions against identical settings on the authorized source.
+            options = JobOptions(build=rows[0]["options"].get("build", {}), fixes=options.fixes)
         filename = rows[0]["original_name"] if body.profile == "rules" else body.profile + ".json"
         try:
             job = db.new_job(
@@ -73,6 +117,7 @@ def register_reviews(app, db, objects, settings, workspace_access, current_user,
                 settings.max_active_per_workspace,
                 settings.max_queued_jobs,
                 profile=body.profile,
+                options=options.model_dump(exclude_defaults=True),
                 guest_active_limit=settings.max_guest_active_jobs,
                 guest_job_limit=settings.max_guest_jobs,
             )

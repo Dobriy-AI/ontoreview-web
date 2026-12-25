@@ -48,6 +48,7 @@ for (const browserType of [chromium, webkit].filter(b => !process.env.TEST_BROWS
       if(broken&&url.pathname==='/assets/matomo.js') return route.abort()
       const json = body=>route.fulfill({json:body})
       if(url.pathname==='/api/me') return json({user:{name:PRIVATE,email:PRIVATE+'@example.invalid',is_guest:true},expires_at:new Date(Date.now()+86400000).toISOString(),workspaces:[{id:workspace,name:PRIVATE,kind:'guest'}],organisations_configured:false})
+      if(url.pathname==='/api/build-options') return json({rules:{}})
       if(url.pathname==='/api/config') return json({environment:'test',login_configured:true,guest_seconds:86400,max_upload_bytes:10485760})
       if(url.pathname.endsWith('/jobs')&&request.method()==='POST') {
         run={id:jobId,profile:'rules',state:'queued',original_name:PRIVATE+'.ttl',created_at:new Date().toISOString(),source_sha256:'a'.repeat(64)}

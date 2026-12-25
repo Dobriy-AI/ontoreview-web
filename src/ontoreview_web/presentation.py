@@ -14,7 +14,7 @@ def upstream_presentation():
     for node in ast.parse(source).body:
         if isinstance(node, ast.Assign):
             for target in node.targets:
-                if isinstance(target, ast.Name) and target.id in {"CSS", "NAV"}:
+                if isinstance(target, ast.Name) and target.id in {"CSS", "NAV", "FORMATS"}:
                     values[target.id] = ast.literal_eval(node.value)
     if not isinstance(values.get("CSS"), str) or not isinstance(values.get("NAV"), list):
         raise RuntimeError("Upstream presentation contract changed")

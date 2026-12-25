@@ -17,6 +17,7 @@ from pathlib import Path
 from .contracts import MAX_BUNDLE, MAX_RESULT, input_limit
 from .database import engine_revision
 from .engine import INPUT_FORMATS, analyse_pair, assess
+from .options import JobOptions
 
 WORK = Path("/work")
 
@@ -28,6 +29,7 @@ def stage(payload, directory=WORK):
     valid_suffix = suffix in INPUT_FORMATS if profile == "rules" else suffix == ".json"
     if not valid_suffix or payload["engine_revision"] != engine_revision():
         raise ValueError("Unsupported worker contract")
+    options = JobOptions.model_validate(payload.get("options", {}))
     data = base64.b64decode(payload["input"], validate=True)
     if not data or len(data) > limit or hashlib.sha256(data).hexdigest() != payload["sha256"]:
         raise ValueError("Input size or hash mismatch")
@@ -35,7 +37,14 @@ def stage(payload, directory=WORK):
     source.write_bytes(data)
     temporary = directory / "task.tmp"
     temporary.write_text(
-        json.dumps({"source": source.name, "sha256": payload["sha256"], "profile": profile})
+        json.dumps(
+            {
+                "source": source.name,
+                "sha256": payload["sha256"],
+                "profile": profile,
+                "options": options.model_dump(exclude_defaults=True),
+            }
+        )
     )
     temporary.replace(directory / "task.json")
 
@@ -58,7 +67,12 @@ def execute(directory=WORK):
         contextlib.redirect_stdout(sink),
         contextlib.redirect_stderr(sink),
     ):
-        result = assess(source) if profile == "rules" else analyse_pair(source, profile)
+        options = JobOptions.model_validate(task.get("options", {}))
+        result = (
+            assess(source, options)
+            if profile == "rules"
+            else analyse_pair(source, profile, options.alignment)
+        )
     encoded = json.dumps(result).encode()
     if len(encoded) > MAX_RESULT:
         raise ValueError("Result exceeds limit")

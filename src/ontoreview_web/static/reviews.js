@@ -1,3 +1,5 @@
+import {fixReview} from './fixes.js'
+import {fold,outputName} from './build.js'
 import {createWorkspacePicker} from './workspace-picker.js'
 
 // Ontology content is always text, including labels, messages and changed statements.
@@ -76,7 +78,7 @@ export const views = {
   help: ['Help', 'Upload, review and compare ontologies in your workspace.'],
 }
 
-export function createReviews({root, api, workspace, feedback, runAnalysis, config}) {
+export function createReviews({build, root, api, workspace, feedback, runAnalysis, recheck, config}) {
   let generation = 0
   let pickers = []
   let timer
@@ -142,17 +144,71 @@ export function createReviews({root, api, workspace, feedback, runAnalysis, conf
     return link('Download JSON', `/api/workspaces/${workspace()}/jobs/${job.id}/download/result`)
   }
 
+  function files(web,job) {
+    const group = node('div','','tool-actions exported-files')
+    for (const [index,file] of (web.artifacts || []).entries()) {
+      const download = link(file.name, '/api/workspaces/' + workspace() + '/jobs/' + job.id + '/artifacts/' + index)
+      download.download = file.name
+      download.title = Math.ceil(file.bytes / 1024) + ' KB'
+      if (file.name !== 'quality.html' && !file.name.includes('.patch.') && !file.name.endsWith('json')) download.classList.add('primary')
+      group.append(download)
+    }
+    for (const note of web.notes || []) group.append(paragraph(note))
+    return group
+  }
+
   function quality(document, job) {
-    const heading = card(document.ontology?.title || job.original_name)
+    const web = document.web || {}
+    const name = document.ontology?.title || job.original_name
+    const heading = card(web.revision ? 'Original assessment — ' + name : name)
     const counts = document.summary.by_severity || {}
     heading.append(stats([['Errors', counts.error || 0], ['Warnings', counts.warning || 0],
       ['Information', counts.info || 0], ['Terms', document.ontology?.terms || 0],
       ['Logical consistency', document.summary.consistent === true ? 'Consistent' : document.summary.consistent === false ? 'Inconsistent' : 'Not determined']]), downloads(job),
     button('Run current checks', async event => {
       event.currentTarget.disabled = true
-      try { await runAnalysis({profile: 'rules', source_job_id: job.id}) }
+      try { await runAnalysis({profile: 'rules', source_job_id: job.id, options:{build:{...build.options(),output:'check'}}}) }
       catch (error) { feedback(error.message); event.target.disabled = false }
     }))
+    heading.append(button('Build from this input', () => build.use(job,web.options)))
+    if (web.options) {
+      const r = web.revision
+      const downloadsCard = r ? card('Revised ontology') : heading
+      if (r) {
+        const summary = node('div','','revision-summary')
+        const text = node('div')
+        text.append(node('strong',r.applied + (r.applied === 1 ? ' change applied' : ' changes applied')),
+          paragraph(r.fixed.length + ' findings resolved, ' + r.new.length + ' new findings in built-in checks.'))
+        summary.append(text,button('Check revised copy',async event => {
+          const action = event.currentTarget
+          action.disabled = true
+          try { await recheck(job,web) }
+          catch (error) { feedback(error.message) }
+          finally { action.disabled = false }
+        },true))
+        const review = fold('Changes to ' + r.name)
+        for (const [label,items] of [['Resolved',r.fixed],['New findings',r.new]]) {
+          review.append(node('strong',label + ' (' + items.length + ')'))
+          for (const item of items) review.append(paragraph(item))
+        }
+        downloadsCard.append(summary,review)
+        if (r.converted) downloadsCard.append(paragraph('Some edits require a Turtle copy of this LinkML schema.'))
+        root.append(downloadsCard)
+      }
+      if (web.missing?.length) {
+        downloadsCard.append(node('p','Documentation requires a few more details. Add ' + web.missing.join(', ') + ' or change the metadata requirement under Documentation.','tool-note'))
+      }
+      if (web.options.output !== 'check' && !web.missing?.length) {
+        downloadsCard.append(node('h3',outputName(web.options.output)))
+      }
+      const links = files(web,job)
+      const quality = links.querySelector('[download="quality.html"]')
+      if (quality) heading.querySelector('a').after(quality)
+      if (links.childElementCount) downloadsCard.append(links)
+      if (web.options.output !== 'check' && !web.missing?.length && web.artifacts?.some(a => /^(site|markdown|myst)\.zip$|^ontology\.html$/.test(a.name))) {
+        downloadsCard.append(paragraph('Documentation includes built-in checks. The input report covers all selected checks.'))
+      }
+    }
     const savedVersion = document.tool?.version
     const currentVersion = config().engine_version
     const versionNote = savedVersion ? `Assessed with OntoReview ${savedVersion}.` : 'This report shows the original assessment.'
@@ -193,6 +249,11 @@ export function createReviews({root, api, workspace, feedback, runAnalysis, conf
     }
     heading.append(coverage)
     root.append(heading)
+    if (web.suggestions?.length && !web.revision) {
+      const panel = card()
+      panel.append(fixReview(web, options => runAnalysis({profile:'rules',source_job_id:job.id,options}), feedback))
+      root.append(panel)
+    }
     const issues = document.issues || []
     const controls = node('div', '', 'review-toolbar'), output = node('div', '', 'issue-list')
     let severity = preference(), query = ''
@@ -246,10 +307,40 @@ export function createReviews({root, api, workspace, feedback, runAnalysis, conf
     let source = candidates.find(job => job.id === saved[0])?.id || candidates[profile === 'compare' ? 1 : 0].id
     let reference = candidates.find(job => job.id === saved[1])?.id || candidates[profile === 'compare' ? 0 : 1].id
     const fields = node('div', '', 'review-toolbar')
+    const advanced = fold('Alignment settings')
+    const alignment = node('form','','tool-grid')
+    const classes = node('input')
+    classes.type = 'checkbox'
+    const only = node('label','','tool-tick')
+    only.append(classes,'Classes only')
+    for (const [key,label,value] of [
+      ['tau','Minimum match strength',0.5],['c_lex','Lexical confidence',0.9],
+      ['rho_sub','Subsumption weight',0.8],['gamma','Discount per hierarchy step',0.8],
+      ['k_max','Maximum hierarchy steps',3],
+    ]) {
+      const row = node('label',label,'review-field')
+      const input = node('input')
+      input.type = 'number'
+      input.name = key
+      input.required = true
+      input.min = ['rho_sub','gamma'].includes(key) ? 0.01 : 0
+      input.max = key === 'k_max' ? 6 : 1
+      input.step = key === 'k_max' ? 1 : 0.01
+      input.value = value
+      row.append(input)
+      alignment.append(row)
+    }
+    advanced.append(only,alignment)
     const run = button(profile === 'compare' ? 'Compare versions' : 'Assess alignment', async () => {
+      const body = {profile, source_job_id: source, reference_job_id: reference}
+      if (profile === 'interoperability') {
+        if (!alignment.checkValidity()) { advanced.open = true; alignment.reportValidity(); return }
+        body.alignment = {classes_only:classes.checked}
+        for (const field of alignment.elements) body.alignment[field.name] = field.valueAsNumber
+      }
       run.disabled = true
       try {
-        await runAnalysis({profile, source_job_id: source, reference_job_id: reference})
+        await runAnalysis(body)
       } catch (error) { feedback(error.message); run.disabled = source === reference }
     }, true)
     const change = () => { chosen[profile] = [source, reference]; run.disabled = source === reference }
@@ -259,6 +350,7 @@ export function createReviews({root, api, workspace, feedback, runAnalysis, conf
     panel.append(paragraph(profile === 'compare'
       ? 'Terms are matched by IRI. The report lists added, removed and modified terms and changed ontology metadata.'
       : 'Uses shared IRIs, labels, synonyms, asserted mappings and hierarchy traversal. Scores cover alignment with this reference. Full CDI and SI scores require models that are not enabled on this service.'))
+    if (profile === 'interoperability') panel.append(advanced)
     panel.append(run)
     change()
     root.append(panel)
@@ -266,6 +358,7 @@ export function createReviews({root, api, workspace, feedback, runAnalysis, conf
   function comparison(document, job) {
     const panel = card(`${document.inputs[0].name} → ${document.inputs[1].name}`)
     panel.append(stats(Object.entries(document.summary)), downloads(job))
+    if (document.web) panel.append(files(document.web,job))
     const changes = document.changes
     for (const [title, items] of [['Added terms', changes.added], ['Removed terms', changes.removed],
       ['Modified terms', changes.modified], ['Ontology metadata', changes.metadata_changes]]) {
@@ -300,6 +393,17 @@ export function createReviews({root, api, workspace, feedback, runAnalysis, conf
       ['Definition coverage', `${Math.round(summary.definition_coverage * 100)}%`]]),
     paragraph('Alignment is the mean weighted match strength, from 0 to 1. It is not the full CDI or SI score. Lexical matches are candidates for review, not proof of semantic equivalence.'), downloads(job))
     const output = node('div')
+    const settings = document.alignment
+    if (settings) {
+      const info = fold('Settings used for this run')
+      info.append(table(['Parameter','Value'],[
+        ['Entities',settings.classes_only ? 'Classes' : 'Classes and properties'],
+        ['Minimum match strength',settings.tau],['Lexical confidence',settings.c_lex],
+        ['Subsumption weight',settings.rho_sub],['Discount per hierarchy step',settings.gamma],
+        ['Maximum hierarchy steps',settings.k_max],
+      ]))
+      panel.append(info)
+    }
     let query = '', shown = 100
     const more = button('Show more entities', () => { shown += 100; draw() })
     function draw() {
@@ -372,12 +476,14 @@ export function createReviews({root, api, workspace, feedback, runAnalysis, conf
   function information(view) {
     const panel = card(views[view][0])
     if (view === 'settings') {
-      panel.append(picker('Default issue filter on this browser', [{id: 'all', name: 'All severities'}, {id: 'error', name: 'Errors'},
+      const form = node('div')
+      build.settings(form,feedback)
+      panel.append(form,node('h3','Display and service'),picker('Default issue filter on this browser', [{id: 'all', name: 'All severities'}, {id: 'error', name: 'Errors'},
         {id: 'warning', name: 'Warnings'}, {id: 'info', name: 'Information'}], preference(), value => {
         try { localStorage.setItem('ontoreview.severity', value); feedback('Review preference saved on this browser') }
         catch { feedback('This browser does not allow saved preferences') }
-      }), paragraph('This preference filters the display. Every built-in rule still runs.'),
-      table(['Capability', 'Current setting'], [['Quality checks', 'Built-in rules, OntoCheck, IRI checks, ROBOT and HermiT'], ['Imports', 'Not loaded'],
+      }), paragraph('This filter affects the display only.'),
+      table(['Capability', 'Current setting'], [['Quality checks', 'Built-in rules, OntoCheck, IRI checks, ROBOT and HermiT or ELK'], ['Imports', 'Not loaded'],
         ['Comparison', 'IRI matching and statement changes'], ['Interoperability', 'Local reference alignment'],
         ['External services and AI models', 'Not enabled'], ['Upload limit', `${Math.round(config().max_upload_bytes / 1024 / 1024)} MiB per file`],
         ['Saved results', 'Retained until deleted from run history']]))
@@ -389,8 +495,10 @@ export function createReviews({root, api, workspace, feedback, runAnalysis, conf
       panel.append(document.getElementById('app-about-links').content.cloneNode(true))
     } else {
       for (const [title, text] of [
-        ['Build', 'Upload Turtle as .ttl or RDF/XML as .rdf or .owl. Run checks, then open Quality issues. Imports are not fetched.'],
+        ['Build', 'Upload RDF or a self-contained LinkML schema, or select a saved input. Choose a quality report, website, single HTML file, Markdown or MyST project. Imports are not fetched.'],
         ['Quality issues', 'Choose a saved run, filter by severity or search a term IRI. Expand an issue to read the findings and affected terms. Check coverage shows exactly which evaluators ran.'],
+        ['Review fixes', 'Select safe changes, fill in missing values or inspect the proposed additions and removals. Download the revised ontology, patch and record. The original stays in your workspace.'],
+        ['Documentation', 'Select Build from this input on a saved report to reuse its source and settings. Documentation needs a title, description, license and creators by default. Change this in Documentation settings.'],
         ['Compare', 'Upload and assess both versions, then choose the previous and current runs. The comparison is saved in run history.'],
         ['Interoperability', 'Upload and assess a source and a reference ontology. Inspect alignment strengths and the evidence behind each match. The hosted profile does not calculate full CDI or SI scores.'],
         ['Term database', 'Browse the terms extracted from your ontology or search the bundled reference vocabularies. Older runs can build their term index from the saved input.'],

@@ -1,4 +1,5 @@
 import {createWorkspacePicker} from './workspace-picker.js'
+import {createBuild, outputName} from './build.js'
 import {createReviews, views} from './reviews.js'
 
 const track = (...args) => window.OntoReviewAnalytics?.track(...args)
@@ -34,8 +35,9 @@ try {
   sessionStorage.removeItem('ontoreview-return-hash')
   if (!location.hash && savedHash && /^#[a-z]+(?:\/[a-f0-9-]+)?$/.test(savedHash)) location.hash = savedHash
 } catch { /* Optional navigation restoration. */ }
-const reviews = createReviews({root: element('review-view'), api, workspace: () => currentWorkspace,
-  feedback, runAnalysis, config: () => serviceConfig})
+const build = createBuild()
+const reviews = createReviews({build, root: element('review-view'), api, workspace: () => currentWorkspace,
+  feedback, runAnalysis, recheck, config: () => serviceConfig})
 const workspacePicker = createWorkspacePicker(document.querySelector('.workspace-picker'), workspace => {
   track('workspace-change', 'workspace')
   currentWorkspace = workspace.id
@@ -44,7 +46,8 @@ const workspacePicker = createWorkspacePicker(document.querySelector('.workspace
   element('jobs').replaceChildren()
   element('empty').hidden = false
   element('empty').textContent = 'Loading this workspace…'
-  element('result-placeholder').replaceChildren()
+  build.reset()
+  build.history([])
   feedback('')
   renderReview()
   loadHistory()
@@ -53,10 +56,12 @@ const workspacePicker = createWorkspacePicker(document.querySelector('.workspace
 function route() { return location.hash.slice(1).split('/') }
 function renderReview() { const [view, id] = route(); reviews.render(view, jobs, id).catch(error => feedback(error.message)) }
 async function runAnalysis(body) {
+  const workspace = currentWorkspace
   track('assessment-start', body.profile)
   const job = await api(`/api/workspaces/${currentWorkspace}/analyses`, {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
   })
+  if (currentWorkspace !== workspace) return
   track('assessment-queued', body.profile)
   rememberRun(job)
   feedback('Analysis queued. The result will appear here when it is ready.', job.id)
@@ -115,7 +120,7 @@ async function loadHistory() {
     element('empty').hidden = data.jobs.length !== 0
     for (const job of data.jobs) {
       const row = document.createElement('tr')
-      cell(row, job.profile === 'rules' ? job.original_name : job.profile === 'compare' ? 'Version comparison' : 'Reference alignment')
+      cell(row, job.profile === 'rules' ? job.original_name + (job.output && job.output !== 'check' ? ' — ' + outputName(job.output) : '') : job.profile === 'compare' ? 'Version comparison' : 'Reference alignment')
       cell(row, job.state).className = 'status'
       cell(row, new Date(job.created_at).toLocaleString())
       cell(row, job.summary ? job.profile === 'compare' ? `${job.summary.added} added, ${job.summary.removed} removed, ${job.summary.modified} modified` :
@@ -149,18 +154,7 @@ async function loadHistory() {
       }
       element('jobs').append(row)
     }
-    const latest = jobs.find(job => job.profile === 'rules' && job.state === 'completed')
-    if (latest) {
-      element('result-placeholder').replaceChildren()
-      const title = document.createElement('h2')
-      title.className = 'or-h2'
-      title.textContent = latest.original_name
-      const link = document.createElement('a')
-      link.href = `#issues/${latest.id}`
-      link.className = 'or-button primary'
-      link.textContent = 'Review quality issues'
-      element('result-placeholder').append(title, link)
-    }
+    build.history(jobs)
     if (changed) renderReview()
     if (data.jobs.some(job => ['uploading', 'queued', 'running', 'deleting'].includes(job.state))) {
       historyTimer = setTimeout(loadHistory, 3000)
@@ -176,24 +170,46 @@ element('signout').onclick = async () => {
 }
 element('upload-form').onsubmit = async event => {
   event.preventDefault()
-  const file = element('ontology').files[0]
+  const options = build.options()
+  const savedId = build.savedId()
+  if (savedId) {
+    build.busy(true)
+    try { await runAnalysis({profile:'rules', source_job_id:savedId, options:{build:options}}) }
+    catch (error) { feedback(error.message) }
+    finally { build.busy(false) }
+    return
+  }
+  await upload(element('ontology').files[0], options)
+}
+async function recheck(job, web) {
+  const workspace = currentWorkspace
+  const index = web.artifacts.findIndex(a => a.name === web.revision.name)
+  const response = await fetch('/api/workspaces/' + workspace + '/jobs/' + job.id + '/artifacts/' + index)
+  if (!response.ok) throw new Error('The revised copy could not be loaded.')
+  const data = await response.blob()
+  if (workspace !== currentWorkspace) return
+  await upload(new File([data], web.revision.name), {...web.options,output:'check'})
+}
+async function upload(file, options) {
+  const workspace = currentWorkspace
   if (!file) return
   if (file.size > maxBytes) { track('form-error', 'validation'); feedback('Ontology exceeds the upload limit'); return }
-  element('upload-button').disabled = true
+  build.busy(true)
   feedback('Uploading ontology')
   track('assessment-start', 'rules')
   try {
     const job = await api(`/api/workspaces/${currentWorkspace}/jobs?filename=${encodeURIComponent(file.name)}`, {
-      method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: file
+      method: 'POST', headers: {'Content-Type': 'application/octet-stream', 'X-OntoReview-Options': JSON.stringify(options)}, body: file
     })
+    if (currentWorkspace !== workspace) return
     track('assessment-queued', 'rules')
     rememberRun(job)
     feedback('Ontology stored. Assessment queued.', job.id)
-    element('upload-form').reset()
+    build.reset()
     location.hash = `issues/${job.id}`
     await loadHistory()
   } catch (error) { feedback(error.message) }
-  finally { element('upload-button').disabled = false }
+  finally { build.busy(false) }
 }
 async function start() {
   const config = await api('/api/config')
@@ -229,13 +245,16 @@ async function start() {
   element('account-name').hidden = false
   element('account-name').textContent = data.user.name
   element('signout').hidden = false
-  element('assessment-controls').disabled = false
-  element('upload-button').disabled = false
-  element('result-placeholder').hidden = false
+  build.init(await api('/api/build-options').catch(() => {
+    feedback('Rule settings are unavailable. Reload the page to try again.')
+    return {}
+  }))
+  build.busy(false)
   if (!isGuest) element('empty').textContent = 'Your assessments will appear here.'
   workspacePicker.setOptions(data.workspaces)
   currentWorkspace = data.workspaces[0]?.id ?? ''
   if (!isGuest && !data.organisations_configured) element('organisation-status').textContent = 'Shared organisations are being connected.'
+  renderReview()
   await loadHistory()
 }
 function showView() {

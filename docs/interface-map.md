@@ -1,0 +1,36 @@
+# OntoReview interface coverage
+
+This release uses [the original OntoReview 1.0.13 interface](https://github.com/sensein/ontoreview/blob/f19835bb6d7fc5dfe8765cadced1ad60f090b6a3/src/ontoreview/ui.py) as the reference. Its NiceGUI application uses a process-wide session and local paths. The browser needs separate workspace selection, authorization and isolated workers for each run. Updating the engine changes how a check runs. Each new screen or field still needs a browser control and a job contract.
+
+The web service reads the upstream navigation, CSS and output labels from the pinned source. It gets the rule catalog from the upstream registry. [The contract tests](../tests/test_toolkit.py) flag changes to the set of output choices so that a future upgrade needs an explicit coverage review.
+
+| Original action | Where to find it online | Implementation and limits |
+| --- | --- | --- |
+| Choose source | Build → Upload file or Use saved input | Turtle, RDF/XML including OWL ontologies serialized as RDF/XML, N-Triples, N3, JSON-LD with inline contexts and self-contained LinkML YAML. Up to 10 MiB. OWL files encoded in Turtle need the .ttl extension. |
+| Quality check only | Build → Quality check only | Built-in rules, ROBOT, HermiT or ELK, offline IRI checks and local OntoCheck metrics. Open a report to see scope and coverage. |
+| Select rules | Build → Settings → Built-in rules | Change severity or turn a check off. Display filters on Quality issues are independent. |
+| Review and repair | Quality issues → Review fixes | Upstream FixSession suggestions, required fields, options, triple previews, safe selection and manual review. Save a separate copy with a patch and a change record. Review up to 1,000 suggestions and apply up to 250 decisions per copy within 64 KiB. |
+| Verify edits | Quality issues → Check revised copy | The immediate summary compares built-in findings. Rechecking saves the revised file as a separate input for a full run, comparison or later builds. The earlier assessment keeps its original counts. |
+| Website | Build → Website | ZIP of the upstream static site. Select single or multi-page layout, optional standalone HTML and files for machine readers. No deployment scripts or direct publishing. |
+| Portable document | Build → Single HTML file | Self-contained HTML download. Generated HTML is always downloaded as an attachment. |
+| Editable documentation | Build → Markdown or MyST / Sphinx | ZIP of the original exporter output. Sphinx project files are included for MyST. |
+| Control documentation | Build → Documentation, Appearance and graph, Document sections | Language, metadata gate, sections, term index, font, colour, layout and VOWL or UML graph options. Documentation contains built-in checks. Download quality.html for the additional selected checks on the input. |
+| Compare versions | Build → Compare versions or Compare | Choose two completed inputs. Download the upstream HTML and Markdown changelog or the JSON result. |
+| Interoperability check only | Build → Interoperability check or Interoperability | Compare one input with one local reference. Choose classes only, minimum strength, lexical confidence, subsumption weight, hierarchy discount and depth up to six. The result reports alignment and its evidence. |
+| Term database | Term database | Search bundled vocabularies and terms extracted from a completed input. The shared vocabulary snapshot is read-only. |
+| Run history | Run history → Open report | Return to a result, download files or rebuild using its settings. Rerun a pre-upgrade input to obtain new capabilities. |
+| Defaults | Settings → Save defaults | Saved in this browser. Per-run overrides stay with the result. No file contents or decisions go into browser preferences. |
+
+## Remaining local workflows
+
+- Multi-file projects, import trees, collection sites, custom themes, project configuration and competency questions need a bounded set of related inputs. A hosted worker currently processes one upload or two approved snapshots.
+- Local AI models and remote drafting providers need model runtimes or a separate consent and credentials workflow. The hosted review offers the original deterministic and user-supplied fixes.
+- Live repository lookups, endpoint checks and OOPS! would send information outside the worker. The worker has no network access.
+- Full CDI generality and scientific interoperability need the original models and domain references. Alignment alone cannot supply those scores.
+- Per-option simulations, persisted unfinished review decisions, editing the term database, plugins and local publishing tools remain outside this release.
+
+## Validation and release
+
+Run the service and engine suite as described in the [README](../README.md). The [browser workflow](../scripts/toolkit.browser.test.mjs) expects a disposable local service on 127.0.0.1 port 4203 with guest access, working storage, its own database and a job runner. It creates temporary workspaces and exercises real downloads. The analytics suite uses separate intercepted responses.
+
+Apply migration 003 before enabling these controls. Upgrade the worker image and dispatcher before the web API. Drain any older processes that cannot carry build settings. Roll back the API first and let configured jobs finish before reverting workers. The additive column can stay in place.

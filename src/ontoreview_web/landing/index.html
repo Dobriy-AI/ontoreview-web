@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#2f4fd8">
-  <meta name="description" content="Understand and improve your ontology with OntoReview. Review quality, compare versions and explore alignment online, or use the open-source toolkit for repair and documentation.">
+  <meta name="description" content="Understand and improve your ontology with OntoReview. Review quality, apply fixes to a new copy, compare versions and build documentation online.">
   <title>OntoReview | A clearer view of your ontologies &amp; schemas</title>
   <link rel="canonical" href="https://ontoreview.net/">
   <link rel="icon" href="/landing/assets/favicon-20261204.ico" sizes="16x16 32x32 48x48 64x64" type="image/x-icon">
@@ -142,7 +142,7 @@
             <div class="upload-target"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/></svg><span>Ready for review</span></div>
           </div>
           <h3>Bring your ontology</h3>
-          <p>Upload a Turtle or RDF/XML file to a personal or organisation workspace. Keep your original and every assessment together.</p>
+          <p>Upload an RDF file or LinkML schema to a personal or organisation workspace. Keep your original and every assessment together.</p>
         </article>
         <article class="workflow-step">
           <div class="step-visual findings-visual" aria-hidden="true">
@@ -255,7 +255,7 @@
       <div class="container start-inner">
         <div class="start-heading"><img src="/landing/assets/icon-white.svg" width="62" height="62" alt="" loading="lazy"><h2 id="start-title">Get to know your<br> ontology better.</h2><p>Start in your browser, or bring the toolkit into your own environment.</p></div>
         <div class="start-options">
-          <article class="start-online"><span class="option-label">In your browser</span><h3>Your next review<br> starts here.</h3><p><span class="start-description-line">Review quality and compare</span> <span class="start-description-line">versions in your browser.</span></p><a class="button button-light" href="/app">Use OntoReview</a><span class="option-note">Turtle and RDF/XML uploads, up to 10 MB.</span></article>
+          <article class="start-online"><span class="option-label">In your browser</span><h3>Your next review<br> starts here.</h3><p><span class="start-description-line">Review, repair and document</span> <span class="start-description-line">ontologies in your browser.</span></p><a class="button button-light" href="/app">Use OntoReview</a><span class="option-note">RDF and LinkML uploads, up to 10 MiB.</span></article>
           <article class="start-local"><span class="option-label">On your machine</span><h3>The full toolkit,<br> in your hands.</h3><p><span class="start-description-line">Repair, document and use AI</span> <span class="start-description-line">in your local workflow.</span></p><div class="install-command"><code id="install-command">pip install "ontoreview[ui]"</code><button type="button" id="copy-command" aria-label="Copy installation command"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></button></div><div class="local-bottom"><a href="https://github.com/sensein/ontoreview#quick-start">Read the setup guide</a><span id="copy-status" role="status" aria-live="polite"></span></div></article>
         </div>
       </div>
@@ -267,10 +267,10 @@
     <section class="faq section container" aria-labelledby="faq-title">
       <div><h2 id="faq-title">A few things<br> worth knowing.</h2><p>Choose the way of working that fits your ontology and your team.</p></div>
       <div class="faq-list">
-        <details><summary>What can I do in the hosted service?<span aria-hidden="true"></span></summary><p>Upload Turtle or RDF/XML files, run the five enabled check families, inspect findings and terms, compare saved versions and assess alignment with a reference ontology. Results and history are saved in your workspace.</p></details>
-        <details><summary>Does the web service include every toolkit feature?<span aria-hidden="true"></span></summary><p>The local toolkit also supports repairs, AI-assisted suggestions and documentation generation. These features are not yet in the hosted service. Full cross-domain and scientific interoperability scores and external OOPS! submissions are also not enabled online.</p></details>
+        <details><summary>What can I do in the hosted service?<span aria-hidden="true"></span></summary><p>Upload RDF or a self-contained LinkML schema. Choose checks, review fixes, download a revised copy, compare versions or assess reference alignment. Export a website, portable HTML, Markdown or a MyST project.</p></details>
+        <details><summary>Does the web service include every toolkit feature?<span aria-hidden="true"></span></summary><p>Use the local toolkit for projects with multiple files, AI-assisted suggestions and online services. The hosted service supports alignment with an uploaded reference. Full cross-domain and scientific interoperability scores require additional models and data.</p></details>
         <details><summary>Who can see my uploaded ontology?<span aria-hidden="true"></span></summary><p>Files and results are private to the selected workspace. Your personal workspace belongs to you. Current members share access to an organisation workspace. Saved assessments remain until you delete them.</p></details>
-        <details><summary>Will OntoReview change my original file?<span aria-hidden="true"></span></summary><p>Hosted assessments preserve the uploaded file. In the local repair workflow, you review and accept proposed changes, then OntoReview writes a new version and a record of those changes.</p></details>
+        <details><summary>Will OntoReview change my original file?<span aria-hidden="true"></span></summary><p>Your original stays intact. Choose the changes to accept and OntoReview writes a separate copy, a patch and a record of those changes.</p></details>
         <details><summary>Can I use it in a research or development pipeline?<span aria-hidden="true"></span></summary><p>Yes. The open-source toolkit provides command-line commands and a Python API. It can produce structured JSON results for scripts and continuous integration. See the <a href="https://github.com/sensein/ontoreview#integrate-with-other-tools-and-sites">integration guide</a> for examples.</p></details>
       </div>
     </section>
