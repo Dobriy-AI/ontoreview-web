@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     public_origins: list[str] = ["http://127.0.0.1:4199"]
     environment: str = "development"
     session_secret: SecretStr
+    openai_api_key: SecretStr = SecretStr("")
+    draft_daily_limit: int = 20
+    draft_site_limit: int = 500
     session_seconds: int = 3600
     guest_seconds: int = 86400
     max_guest_workspaces: int = 500
@@ -65,6 +68,8 @@ class Settings(BaseSettings):
             not v.startswith("https://") for v in self.public_origins
         ):
             raise ValueError("Production origins must use HTTPS")
+        if not (0 < self.draft_daily_limit <= 20 and 0 < self.draft_site_limit <= 500):
+            raise ValueError("Invalid daily draft limit")
         if self.max_upload_bytes <= 0 or self.max_active_per_workspace <= 0:
             raise ValueError("Resource limits must be positive")
         if (

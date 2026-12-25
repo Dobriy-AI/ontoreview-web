@@ -1,3 +1,4 @@
+import {draftControl} from './drafts.js'
 import {choice,fold,node} from './build.js'
 
 function inputFor(field) {
@@ -16,7 +17,7 @@ function inputFor(field) {
   return {input,label}
 }
 
-function editor(item, selected, sync) {
+function editor(item, selected, sync, drafts) {
   const box = node('div','','fix-editor')
   if (item.explanation) box.append(node('p',item.explanation,'or-hint'))
   if (!item.yaml) box.append(node('p','This change requires a Turtle copy of the LinkML schema.','tool-note'))
@@ -25,6 +26,8 @@ function editor(item, selected, sync) {
     const {input,label} = inputFor(field)
     fields[field.name] = input
     box.append(label)
+    const control = draftControl(item,field,input,drafts?.request)
+    if (control) box.append(control)
   }
   let index = 0
   if (item.options.length) {
@@ -61,11 +64,22 @@ function editor(item, selected, sync) {
   return {box,decision}
 }
 
-export function fixReview(web, submit, feedback) {
+export function fixReview(web, submit, feedback, drafts) {
   const panel = fold('Review fixes (' + web.suggestion_count + ')',Boolean(web.missing?.length))
   panel.classList.add('fix-review')
   panel.append(node('p','Select changes to save in a new copy. Your original file and report stay intact.','or-hint'))
   if (web.suggestion_count > web.suggestions.length) panel.append(node('p','Showing the first ' + web.suggestions.length + ' suggestions within the report size limit.','tool-note'))
+  if (drafts && web.suggestions.some(item => item.kind === 'U' && ['OR002','OR011','OR012','OR013'].includes(item.rule))) {
+    const hint = node('p','','or-hint')
+    if (drafts.request) {
+      hint.textContent = 'Open a missing description, definition, domain or range to preview an optional AI draft. Review each suggestion before using it.'
+    } else {
+      const signIn = node('a','Sign in')
+      signIn.href = '/auth'
+      hint.append(signIn,' for optional AI drafts. You can enter your own changes here as a guest.')
+    }
+    panel.append(hint)
+  }
   const toolbar = node('div','','tool-actions')
   const safe = node('button','Select safe fixes','or-button')
   const clear = node('button','Clear selection','or-button')
@@ -97,7 +111,7 @@ export function fixReview(web, submit, feedback) {
     let edit
     function open() {
       if (!edit) {
-        edit = editor(item,tick,sync)
+        edit = editor(item,tick,sync,drafts)
         details.append(edit.box)
       }
       return edit

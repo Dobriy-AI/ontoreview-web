@@ -251,7 +251,14 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
     root.append(heading)
     if (web.suggestions?.length && !web.revision) {
       const panel = card()
-      panel.append(fixReview(web, options => runAnalysis({profile:'rules',source_job_id:job.id,options}), feedback))
+      const endpoint = '/api/workspaces/' + workspace() + '/jobs/' + job.id + '/drafts/'
+      const drafts = config().draft_daily_limit ? {} : null
+      if (drafts && !config().isGuest) {
+        drafts.request = (id,send) => api(endpoint + encodeURIComponent(id),send ? {
+          method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:true}),
+        } : {})
+      }
+      panel.append(fixReview(web, options => runAnalysis({profile:'rules',source_job_id:job.id,options}), feedback, drafts))
       root.append(panel)
     }
     const issues = document.issues || []
@@ -485,7 +492,9 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
       }), paragraph('This filter affects the display only.'),
       table(['Capability', 'Current setting'], [['Quality checks', 'Built-in rules, OntoCheck, IRI checks, ROBOT and HermiT or ELK'], ['Imports', 'Not loaded'],
         ['Comparison', 'IRI matching and statement changes'], ['Interoperability', 'Local reference alignment'],
-        ['External services and AI models', 'Not enabled'], ['Upload limit', `${Math.round(config().max_upload_bytes / 1024 / 1024)} MiB per file`],
+        ['AI drafts', !config().draft_daily_limit ? 'Unavailable' : config().isGuest ? 'Sign in for optional drafts' :
+          'OpenAI, up to ' + config().draft_daily_limit + ' requests per day. Only after you confirm the preview.'],
+        ['Live lookups, OOPS!, full CDI and SI', 'Unavailable'], ['Upload limit', `${Math.round(config().max_upload_bytes / 1024 / 1024)} MiB per file`],
         ['Saved results', 'Retained until deleted from run history']]))
     } else if (view === 'about') {
       panel.append(paragraph(`OntoReview ${config().engine_version || ''} provides the assessment, comparison and alignment engines.`),
@@ -498,6 +507,7 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
         ['Build', 'Choose an RDF file, a self-contained LinkML schema or a ZIP. If your file is greyed out, choose All files before opening the picker. ZIP files up to 50 MiB with up to 2,000 entries open in your browser. Only the file you select is uploaded. You can also reuse a saved input. Choose a quality report, website, single HTML file, Markdown or MyST project. Imports are not fetched.'],
         ['Quality issues', 'Choose a saved run, filter by severity or search a term IRI. Expand an issue to read the findings and affected terms. Check coverage shows exactly which evaluators ran.'],
         ['Review fixes', 'Select safe changes, fill in missing values or inspect the proposed additions and removals. Download the revised ontology, patch and record. The original stays in your workspace.'],
+        ['AI drafts', 'Sign in and open a missing description, definition, domain or range under Review fixes. Preview the context before sending it to OpenAI. Use a suggestion, edit it and save a revised copy. Every request counts towards the daily limit, including failed attempts.'],
         ['Documentation', 'Select Build from this input on a saved report to reuse its source and settings. Documentation needs a title, description, license and creators by default. Change this in Documentation settings.'],
         ['Compare', 'Upload and assess both versions, then choose the previous and current runs. The comparison is saved in run history.'],
         ['Interoperability', 'Upload and assess a source and a reference ontology. Inspect alignment strengths and the evidence behind each match. The hosted profile does not calculate full CDI or SI scores.'],

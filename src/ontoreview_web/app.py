@@ -256,6 +256,7 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
             "login_configured": settings.login_configured,
             "max_upload_bytes": settings.max_upload_bytes,
             "guest_seconds": settings.guest_seconds,
+            "draft_daily_limit": settings.draft_daily_limit if settings.openai_api_key else 0,
             "engine_version": version("ontoreview"),
             "engine_revision": engine_revision(),
         }

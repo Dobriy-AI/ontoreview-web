@@ -52,6 +52,42 @@ class Database:
                     c.execute(p.read_text())
                     c.execute("INSERT INTO schema_migrations(name) VALUES (%s)", (p.name,))
 
+    def draft_allowance(self, user, settings, *, reserve=False):
+        """One account across both domains and every workspace, with a service ceiling."""
+        account = sha256((user["issuer"] + "\0" + user["subject"]).encode()).hexdigest()
+        with self.pool.connection() as c:
+            if reserve:
+                # A short transaction across replicas. Never hold a lock over network I/O.
+                c.execute("SELECT pg_advisory_xact_lock(711382932)")
+            today = c.execute(
+                "SELECT (clock_timestamp() AT TIME ZONE 'UTC')::date AS day"
+            ).fetchone()["day"]
+            if reserve:
+                c.execute("DELETE FROM draft_usage WHERE day < %s", (today,))
+            usage = c.execute(
+                """SELECT coalesce(sum(attempts),0) AS total,
+                   coalesce(sum(attempts) FILTER (WHERE account=%s),0) AS personal
+                   FROM draft_usage WHERE day=%s""",
+                (account, today),
+            ).fetchone()
+            remaining = max(
+                0,
+                min(
+                    settings.draft_daily_limit - usage["personal"],
+                    settings.draft_site_limit - usage["total"],
+                ),
+            )
+            if reserve:
+                if not remaining:
+                    raise QueueFull
+                c.execute(
+                    """INSERT INTO draft_usage(day,account,attempts) VALUES(%s,%s,1)
+                       ON CONFLICT(day,account) DO UPDATE SET attempts=draft_usage.attempts+1""",
+                    (today, account),
+                )
+                remaining -= 1
+            return remaining
+
     def session(self, token, origin):
         if not token:
             return None

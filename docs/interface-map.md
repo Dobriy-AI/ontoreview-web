@@ -10,6 +10,7 @@ The web service reads the upstream navigation, CSS and output labels from the pi
 | Quality check only | Build → Quality check only | Built-in rules, ROBOT, HermiT or ELK, offline IRI checks and local OntoCheck metrics. Open a report to see scope and coverage. |
 | Select rules | Build → Settings → Built-in rules | Change severity or turn a check off. Display filters on Quality issues are independent. |
 | Review and repair | Quality issues → Review fixes | Upstream FixSession suggestions, required fields, options, triple previews, safe selection and manual review. Save a separate copy with a patch and a change record. Review up to 1,000 suggestions and apply up to 250 decisions per copy within 64 KiB. |
+| AI drafts | Quality issues → Review fixes → open an eligible field | Sign in to draft a missing description or definition, or suggest a domain or range from the available choices. Preview the text, confirm sending it to OpenAI, then review and edit before saving. Only the value you accept goes into the normal repair flow. |
 | Verify edits | Quality issues → Check revised copy | The immediate summary compares built-in findings. Rechecking saves the revised file as a separate input for a full run, comparison or later builds. The earlier assessment keeps its original counts. |
 | Website | Build → Website | ZIP of the upstream static site. Select single or multi-page layout, optional standalone HTML and files for machine readers. No deployment scripts or direct publishing. |
 | Portable document | Build → Single HTML file | Self-contained HTML download. Generated HTML is always downloaded as an attachment. |
@@ -24,10 +25,18 @@ The web service reads the upstream navigation, CSS and output labels from the pi
 ## Remaining local workflows
 
 - Multi-file projects, import trees, collection sites, custom themes, project configuration and competency questions need a bounded set of related inputs. A hosted worker currently processes one upload or two approved snapshots.
-- Local AI models and remote drafting providers need model runtimes or a separate consent and credentials workflow. The hosted review offers the original deterministic and user-supplied fixes.
+- Local AI models, custom provider configuration, automatic batch drafts and rewriting existing definitions remain local features. Hosted drafts use the pinned prompts with the context available in the saved assessment.
 - Live repository lookups, endpoint checks and OOPS! would send information outside the worker. The worker has no network access.
 - Full CDI generality and scientific interoperability need the original models and domain references. Alignment alone cannot supply those scores.
 - Per-option simulations, persisted unfinished review decisions, editing the term database, plugins and local publishing tools remain outside this release.
+
+## Optional AI drafting
+
+Run migration 004 before enabling drafts. Set `ONTOWEB_OPENAI_API_KEY` only on the API deployment. Leaving it empty disables drafting. Workers keep their offline network policy. A preview is local to the service. Only the confirmed POST requests inference. No provider tools, external lookups, automatic retries or bulk generation are enabled.
+
+The daily limits default to 20 provider attempts per signed-in account across all workspaces and 500 for the whole deployment. Set `ONTOWEB_DRAFT_DAILY_LIMIT` and `ONTOWEB_DRAFT_SITE_LIMIT` to lower them. Reservations are atomic across replicas and reset at midnight UTC. A failed provider call still consumes one reservation. The counter stores a pseudonymous account identifier, date and count. Guest sessions have no paid requests.
+
+Each attempt is limited to 6,000 bytes for the serialized model request including the schema, and 400 generated tokens. Recheck [GPT-4.1 mini pricing](https://developers.openai.com/api/docs/models/gpt-4.1-mini) when changing models or limits. These limits apply only to this application. Use a dedicated project key and maintain provider billing controls separately.
 
 ## Validation and release
 

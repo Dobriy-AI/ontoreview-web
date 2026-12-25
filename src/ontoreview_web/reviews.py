@@ -14,6 +14,7 @@ from uuid import UUID
 from fastapi import HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 
+from . import drafts
 from .contracts import MAX_RESULT, SCHEMAS, bundle_inputs
 from .database import QueueFull, engine_revision
 from .options import Alignment, JobOptions
@@ -28,6 +29,11 @@ def _terms_uri():
     return bundled_db().resolve().as_uri() + "?mode=ro&immutable=1"
 
 
+class DraftRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    consent: bool
+
+
 class AnalysisRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     profile: Literal["rules", "compare", "interoperability"]
@@ -40,6 +46,9 @@ class AnalysisRequest(BaseModel):
 def register_reviews(app, db, objects, settings, workspace_access, current_user, public_job):
     def read_result(request: Request, workspace_id: UUID, job_id: UUID):
         workspace_access(request, workspace_id)
+        return load_result(workspace_id, job_id)
+
+    def load_result(workspace_id, job_id):
         row = db.job(workspace_id, job_id)
         if not row or row["state"] != "completed" or not row["result_key"]:
             raise HTTPException(404, "Completed result not found")
@@ -52,6 +61,45 @@ def register_reviews(app, db, objects, settings, workspace_access, current_user,
             return document
         except Exception:
             raise HTTPException(503, "The result could not be loaded. Please retry.") from None
+
+    def draft_for(request, workspace_id, job_id, suggestion_id):
+        user, _ = workspace_access(request, workspace_id)
+        if user["is_guest"]:
+            raise HTTPException(403, "Sign in to request an AI draft.")
+        if not settings.openai_api_key:
+            raise HTTPException(503, "AI drafts are unavailable.")
+        return user, drafts.prepare(load_result(workspace_id, job_id), suggestion_id)
+
+    draft_path = "/api/workspaces/{workspace_id}/jobs/{job_id}/drafts/{suggestion_id}"
+
+    @app.get(draft_path)
+    def draft_preview(request: Request, workspace_id: UUID, job_id: UUID, suggestion_id: str):
+        user, draft = draft_for(request, workspace_id, job_id, suggestion_id)
+        return {
+            "field": draft.field,
+            "context": draft.context,
+            "model": drafts.MODEL,
+            "remaining": db.draft_allowance(user, settings),
+        }
+
+    @app.post(draft_path)
+    def request_draft(
+        request: Request, workspace_id: UUID, job_id: UUID, suggestion_id: str, body: DraftRequest
+    ):
+        if not body.consent:
+            raise HTTPException(422, "Confirm sending this context to OpenAI first.")
+        user, draft = draft_for(request, workspace_id, job_id, suggestion_id)
+        try:
+            remaining = db.draft_allowance(user, settings, reserve=True)
+        except QueueFull:
+            raise HTTPException(
+                429, "Daily draft limit reached. Try again after midnight UTC."
+            ) from None
+        return {
+            **drafts.generate(draft, settings.openai_api_key),
+            "remaining": remaining,
+            "model": drafts.MODEL,
+        }
 
     @app.get("/api/workspaces/{workspace_id}/jobs/{job_id}/result")
     def result(request: Request, workspace_id: UUID, job_id: UUID):

@@ -75,7 +75,7 @@ def service(tmp_path):
     db.open()
     db.migrate()
     with db.pool.connection() as c:
-        c.execute("TRUNCATE sessions, jobs, workspaces")
+        c.execute("TRUNCATE sessions, jobs, workspaces, draft_usage")
     db.close()
     db = Database(url)
     settings = Settings(

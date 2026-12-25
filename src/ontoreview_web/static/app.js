@@ -238,6 +238,7 @@ async function start() {
   const data = await response.json()
   element('welcome').hidden = true
   isGuest = data.user.is_guest
+  serviceConfig.isGuest = isGuest
   workspaceReady = true
   measureWorkspace()
   element('signin').hidden = !isGuest

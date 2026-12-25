@@ -4,6 +4,8 @@ A web service companion to [OntoReview](https://github.com/sensein/ontoreview), 
 
 The service supports Keycloak sign-in, personal and existing organisation workspaces, private S3 uploads, isolated assessment workers and persistent history. Upload RDF or a self-contained LinkML schema, configure checks, review fixes and generate a revised copy. Export a website, portable HTML, Markdown or a MyST project. Compare saved versions, assess reference alignment and browse terms. The [interface map](docs/interface-map.md) covers each original action and its hosted limits.
 
+When enabled, signed-in reviewers can request an AI draft for an eligible fix. [Setup and quotas](docs/interface-map.md#optional-ai-drafting) describe the separate API credential and daily limits.
+
 Available at [ontoreview.net](https://ontoreview.net) and [ontoreview.org](https://ontoreview.org). Both addresses serve the public homepage at `/` and the application at `/app`, sharing the same service and data. Existing application hash bookmarks redirect to `/app`. Sign-in returns to the application, while signing out returns to the homepage.
 
 ## Repository boundary

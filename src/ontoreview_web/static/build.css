@@ -77,6 +77,14 @@
 .fix-badge { display: inline-block; font-size: 12px; font-weight: 500; border-radius: 6px; padding: 2px 7px; margin-left: 10px; background: var(--or-primary-soft); color: var(--or-primary); }
 .fix-badge.safe { background: #d7f9ec; color: #135c47; }
 .fix-editor { overflow-wrap: anywhere; padding: 2px 0 0; }
+.draft-control { margin: 0 0 16px; }
+.draft-control .or-button { border-radius: 8px; min-height: 40px; }
+.draft-control .draft-open { font-weight: 600; background: var(--or-primary-soft); border-color: #cad4fc; }
+.draft-body { background: var(--or-primary-soft); padding: 16px; border-radius: 10px; font-size: 14px; line-height: 1.55; }
+.draft-body p { margin: 6px 0; white-space: pre-wrap; }
+.draft-body pre, .draft-value { background: var(--or-card); color: var(--or-ink); padding: 12px; border-radius: 8px; }
+.draft-body pre { max-height: 220px; overflow: auto; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.draft-body .tool-actions { margin: 12px 0 0; }
 .fix-editor code { display: block; padding: 8px; font-size: 12px; white-space: pre-wrap; }
 .diff-add { background: #ecfcf5; color: #125942; }
 .diff-remove { background: #fff0ef; color: #913427; }
