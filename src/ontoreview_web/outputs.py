@@ -11,6 +11,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from . import publication
 from .contracts import FORMATS, MAX_RESULT
 
 # Only spend a small part of an isolated assessment on optional previews.
@@ -157,7 +158,7 @@ def documents(source, cfg, output, directory, web, project=None):
     if output == "single":
         html = directory / "ontology.html"
         build_single_file(source, out_file=html, config=config)
-        add_file(web, html.name, html.read_bytes())
+        add_file(web, html.name, publication.html_page(html.read_text(encoding="utf-8")).encode())
         return
     root = directory / "docs"
     if output == "site" and project and project.manifest.collection:
@@ -192,14 +193,21 @@ def documents(source, cfg, output, directory, web, project=None):
     with ZipFile(archive, "w", compression=ZIP_DEFLATED) as z:
         for path in sorted(root.rglob("*")):
             if path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(root):
-                z.write(path, path.relative_to(root))
+                name = path.relative_to(root)
+                if path.suffix == ".html" or path.name in {
+                    "ontology.json",
+                    "quality.md",
+                    "llms-full.txt",
+                }:
+                    z.writestr(str(name), publication.archive_text(path))
+                else:
+                    z.write(path, name)
     add_file(web, archive.name, archive.read_bytes())
 
 
 def review_outputs(session, options, web, project=None):
     from ontoreview.fixes import MissingMetadata
     from ontoreview.fixes.external import external_suggestions
-    from ontoreview.report.html import quality_html
 
     notes = web.setdefault("notes", [])
     try:
@@ -257,7 +265,9 @@ def review_outputs(session, options, web, project=None):
                     "The documentation could not be exported. Try a smaller output or fewer sections."
                 )
         try:
-            add_file(web, "quality.html", quality_html(session.onto, session.report).encode())
+            add_file(
+                web, "quality.html", publication.standalone_report(session.onto, session.report)
+            )
         except Exception:
             notes.append(
                 "The standalone quality report could not be exported. The JSON report is available."
