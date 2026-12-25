@@ -1,0 +1,19 @@
+@prefix ex: <https://example.org/study-design#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+
+<https://example.org/study-design> a owl:Ontology ;
+    owl:versionInfo "1.0" ;
+    dct:title "Computer science research data model"@en ;
+    dct:description "A vocabulary for software systems and data processing."@en .
+
+ex:Observation a owl:Class ; rdfs:label "Observation"@en ;
+    skos:definition "A record of something that has been observed."@en .
+ex:Measurement a owl:Class ; rdfs:label "Measurement"@en ;
+    skos:definition "A value obtained by measuring a property of an object."@en .
+ex:Instrument a owl:Class ; rdfs:label "Instrument"@en ;
+    skos:definition "A device used to make measurements."@en .
+ex:Dataset a owl:Class ; rdfs:label "Dataset"@en ;
+    skos:definition "A collection of data organised for analysis."@en .

@@ -1,0 +1,14 @@
+@prefix ex: <https://example.org/ecology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+
+<https://example.org/ecology> a owl:Ontology ;
+    owl:versionInfo "1.0" ;
+    dct:title "Biological sciences"@en ;
+    dct:description "Ecology and the study of biological populations."@en .
+
+ex:Observation a owl:Class ; rdfs:label "Observation"@en .
+ex:Measurement a owl:Class ; rdfs:label "Measurement"@en .
+ex:Dataset a owl:Class ; rdfs:label "Dataset"@en .

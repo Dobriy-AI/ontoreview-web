@@ -12,7 +12,6 @@ import os
 import shutil
 import tempfile
 from contextlib import contextmanager
-from dataclasses import asdict
 from datetime import UTC, datetime
 from hashlib import sha256
 from importlib.metadata import entry_points
@@ -271,8 +270,8 @@ def _assess(source, options, project=None):
         "robot": "ROBOT 1.9.11 standard report. Uploaded axioms only, 90-second limit.",
         "reasoner": f"{reasoner} via ROBOT 1.9.11. Uploaded axioms only, 90-second limit.",
         "oops": "Excluded from offline assessment. External checks require separate consent.",
-        "cdi": "Full CDI needs a generality model. Reference alignment is available in Interoperability.",
-        "si": "Scientific interoperability needs domain models and reference data that are not configured.",
+        "cdi": "Choose Interoperability to score reference alignment and definition generality.",
+        "si": "Choose scientific interoperability in Interoperability to assess field coverage.",
     }
     for name, evaluation in result["evaluations"].items():
         evaluation["scope"] = details[name]
@@ -316,6 +315,8 @@ def analyse_pair(source: Path, profile: str, alignment: Alignment | None = None)
         "finished_at": datetime.now(UTC).isoformat(),
     }
     if profile == "compare":
+        if len(paths) != 2:
+            raise ValueError("Expected two versions")
         from ontoreview.config import Config
         from ontoreview.diff import compare
         from ontoreview.loader import load_ontology
@@ -338,7 +339,8 @@ def analyse_pair(source: Path, profile: str, alignment: Alignment | None = None)
         fit_result(result)
     else:
         from ontoreview.loader import load_ontology as load_rdf
-        from ontoreview.quality_checks.cdi.core import LocalFileSource, evaluate, load_ontology
+
+        from .scoring import score_references
 
         for index, path in enumerate(paths):
             if INPUT_FORMATS[path.suffix.lower()] not in ("xml", "turtle"):
@@ -347,29 +349,7 @@ def analyse_pair(source: Path, profile: str, alignment: Alignment | None = None)
                 ).graph
                 paths[index] = path.with_suffix(".ttl")
                 graph.serialize(destination=paths[index], format="turtle")
-        alignment = alignment or Alignment()
-        result["alignment"] = alignment.model_dump()
-        ontology = load_ontology(
-            paths[0], namespace="auto", include_properties=not alignment.classes_only
-        )
-        score, entities, references, matches = evaluate(
-            ontology,
-            [LocalFileSource(paths[1], c_lex=alignment.c_lex)],
-            tau=alignment.tau,
-            rho_sub=alignment.rho_sub,
-            gamma=alignment.gamma,
-            k_max=alignment.k_max,
-            backend=None,
-            verbose=False,
-        )
-        # A missing generality model must never be presented as a full CDI/SI score.
-        result.update(
-            summary=score.to_dict(),
-            entities=entities,
-            references=references,
-            correspondences=[asdict(m) for m in matches],
-            coverage="local-reference-alignment",
-        )
+        result.update(score_references(paths, inputs, alignment or Alignment()))
     return result
 
 

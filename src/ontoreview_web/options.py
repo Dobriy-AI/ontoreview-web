@@ -5,6 +5,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from .contracts import MAX_REFERENCES
+
 Language = Annotated[str, StringConstraints(pattern=r"^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})?$")]
 FieldValue = Annotated[str, StringConstraints(max_length=4000, pattern=r"^[^\x00]*$")]
 Section = Literal[
@@ -95,12 +97,31 @@ class Decision(Options):
 
 
 class Alignment(Options):
+    scoring: Literal["alignment", "cdi", "si"] = "alignment"
+    beta: float = Field(default=1, gt=0, le=10)
+    theta: float = Field(default=0.5, ge=0, le=1)
+    theta_s: float = Field(default=0.3, gt=0, le=1)
+    p_min: float = Field(default=0.15, ge=0, le=1)
+    home_domain: str = Field(default="", max_length=5)
+    reference_domains: list[list[str]] = Field(default_factory=list, max_length=MAX_REFERENCES)
     classes_only: bool = False
     tau: float = Field(default=0.5, ge=0, le=1)
     c_lex: float = Field(default=0.9, ge=0, le=1)
     rho_sub: float = Field(default=0.8, gt=0, le=1)
     gamma: float = Field(default=0.8, gt=0, le=1)
     k_max: int = Field(default=3, ge=0, le=6)
+
+    @model_validator(mode="after")
+    def check_fields(self):
+        if self.home_domain or self.reference_domains:
+            from ontoreview.quality_checks.cdi.si import OECD_FOS
+
+            if self.scoring != "si" or (self.home_domain and self.home_domain not in OECD_FOS):
+                raise ValueError("Choose a valid scientific field for SI")
+            for fields in self.reference_domains:
+                if len(fields) > len(OECD_FOS) or any(code not in OECD_FOS for code in fields):
+                    raise ValueError("Invalid reference field")
+        return self
 
 
 class JobOptions(Options):

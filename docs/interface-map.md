@@ -21,7 +21,7 @@ The web service reads the upstream navigation, CSS and output labels from the pi
 | Editable documentation | Build → Markdown or MyST / Sphinx | ZIP of the original exporter output. Sphinx project files are included for MyST. |
 | Control documentation | Build → Documentation, Appearance and graph, Document sections | Language, metadata gate, sections, term index, font, colour, layout and VOWL or UML graph options. Documentation contains built-in checks. Download quality.html for the additional selected checks on the input. |
 | Compare versions | Build → Compare versions or Compare | Choose two completed inputs. Download the upstream HTML and Markdown changelog or the JSON result. |
-| Interoperability check only | Build → Interoperability check or Interoperability | Compare one input with one local reference. Choose classes only, minimum strength, lexical confidence, subsumption weight, hierarchy discount and depth up to six. The result reports alignment and its evidence. |
+| Interoperability check | Build → Interoperability check or Interoperability | Compare a source with one to five local references. Choose alignment alone, cross-domain interoperability (CDI) or scientific interoperability (SI). |
 | Optional network checks | Quality issues → External checks | Signed-in reviewers preview and approve OOPS!, live HTTPS ontology IRIs, OLS class and property searches, SPARQL queries or RDF dump availability individually. The last 20 outcomes are private to the reviewer. |
 | Term database | Term database | Search bundled vocabularies and terms extracted from a completed input. The shared vocabulary snapshot is read-only. |
 | Run history | Run history → Open report | Return to a result, download files or rebuild using its settings. Rerun a pre-upgrade input to obtain new capabilities. |
@@ -32,7 +32,6 @@ The web service reads the upstream navigation, CSS and output labels from the pi
 - Custom themes, automatic configuration discovery, remote imports, LinkML project imports and competency question files with external data remain local workflows.
 - Local AI models, custom provider configuration, and unattended drafting remain local features. Hosted drafts use the pinned prompts with the context available in the saved assessment.
 - BioPortal, repository release metadata, non-HTTPS destinations, automatic redirects and arbitrary remote imports remain outside the hosted checks.
-- Full CDI generality and scientific interoperability need the original models and domain references. Alignment alone cannot supply those scores.
 - Editing the term database, plugins and local publishing tools remain outside this release.
 
 ## Local projects
@@ -78,3 +77,35 @@ Run the service and engine suite as described in the [README](../README.md). The
 The ZIP reader in `static/vendor/zip-reader.js` loads on the first ZIP selection. To rebuild it, use a temporary npm project with `@zip.js/zip.js@2.28.2` and `esbuild@0.25.12`. Re-export `ZipReader` and `BlobReader` from `./node_modules/@zip.js/zip.js/lib/zip-core-native.js` in `reader.js`, then run `esbuild reader.js --bundle --minify --format=esm`. Retain the package version and BSD license at the top of the bundle.
 
 Apply migration 003 before enabling these controls. Upgrade the worker image and dispatcher before the web API. Drain any older processes that cannot carry build settings. Roll back the API first and let configured jobs finish before reverting workers. The additive column can stay in place.
+
+## Interoperability scoring
+
+Choose **Interoperability** after assessing your source and at least one reference. Use **Add reference** for up to five distinct references. Inputs share a 20 MiB limit, with up to 10 MiB per file or project. For a project the worker reads the root. Each saved result owns its snapshots. Reference IDs are positional so projects with identical root filenames stay distinct. **Model and reference versions** shows the engine revision, model revision and SHA-256 of each input.
+
+- **Reference alignment** runs the original local matcher without loading a model. Inspect shared IRIs, lexical candidates, explicit mappings and hierarchy traversal in the entity table. The alignment controls apply to all three modes.
+- **Cross-domain (CDI)** adds the generality of source class definitions using the five upstream specificity levels. The original engine combines generality and alignment using the selected weight. The default weight is 1 and the default threshold is 0.5. Classes without definitions contribute zero under the original formula. With no definitions, the hosted report withholds CDI.
+- **Scientific (SI)** also measures CDI for scientific fields outside the source field. The worker uses the original OECD field taxonomy and upper-level exclusions. It classifies titles and descriptions locally unless you choose the fields. The default minimum reference probability is 0.15. SI counts other fields with CDI of at least 0.3 by default. Normalised SI divides by the full number of other fields, including fields without a reference. Check the actual reference coverage before interpreting this measure.
+
+The UI supports one optional field override per reference. In the API, use `additional_reference_job_ids` for up to four additional completed runs. The `alignment` object accepts `scoring` values `alignment`, `cdi` and `si`. SI accepts a `home_domain` field code and an ordered `reference_domains` array of code lists, one per reference. An empty list for a reference means automatic assignment.
+
+Model scoring supports 200 distinct definitions of up to 16,000 characters each. Text and hypothesis pairs use up to 512 tokens, truncating only the source text. The inference time budget is 145 seconds within the existing worker deadline. Missing or invalid model files, a timeout and missing definitions leave alignment available. An empty reference prevents full scoring. An unknown field assignment or lack of any reference outside the home field leaves SI unavailable. With usable references below the threshold, zero is a valid result.
+
+### Reproducing the scores
+
+Use the synthetic [source](../tests/fixtures/study-design.ttl), [ecology](../tests/fixtures/ecology.ttl) and [physics](../tests/fixtures/physics.ttl) fixtures. These examples test the calculation and are not a representative scientific corpus. Select Scientific, keep both references and accept the defaults.
+
+The worker uses the FP32 ONNX export of [cross-encoder/nli-MiniLM2-L6-H768](https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768/tree/b95119ce93d3e065de6214e38cd4a97b0f2f2c6d) at revision `b95119ce93d3e065de6214e38cd4a97b0f2f2c6d` under the [Apache 2.0 licence](../src/ontoreview_web/MiniLM-LICENSE.txt). It uses the original OntoReview 1.0.13 classifier templates, local reference matcher, CDI and SI functions. MiniLM is a hosted configuration choice. Results can differ from an installation using the upstream default BART model.
+
+For an independent comparison, provide the same revision's local Transformers snapshot with safetensors weights, configuration, vocabulary and tokenizer. Run `python scripts/compare-scoring.py /path/to/snapshot` in an offline environment with the pinned OntoReview engine, CPU PyTorch 2.8.0 and Transformers 5.27.1. Install the hosted runtime as described in the README and run `uv run --locked pytest tests/test_scoring.py` with `ONTOREVIEW_NLI_DIR` set.
+
+Three repeated original runs gave identical values. Three fresh worker runs matched alignment, specificity levels, field assignments and counts exactly. The largest observed absolute CDI difference was below 0.00000005. The regression test allows 0.00001 absolute error for floating-point outputs and requires exact discrete results.
+
+| Metric | Original pipeline | Hosted worker |
+| --- | ---: | ---: |
+| Alignment | 0.9 | 0.9 |
+| Definition generality | 0.35272823 | 0.35272827 |
+| CDI | 0.50682247 | 0.50682251 |
+| Scientific fields covered | 2 | 2 |
+| Normalised SI | 2 / 41 | 2 / 41 |
+
+The pinned graph is 328,649,957 bytes. On the release host, alignment alone used about 0.6 CPU seconds and 56 MiB peak process memory. CDI used 2.3 CPU seconds and 577 MiB. SI with automatic fields took 7.1 to 7.7 seconds of worker time and 6.8 to 7.4 CPU seconds, with a peak below 580 MiB. A separate 200-definition run used 61 CPU seconds and 579 MiB. These estimates exclude queueing, image transfer and pod startup. Inference uses local CPU only and makes no paid provider calls.

@@ -1,3 +1,4 @@
+import {scoringForm, scoreSummary} from './scoring.js'
 import {externalChecks} from './external.js'
 import {reviewProgress} from './progress.js'
 import {fixReview} from './fixes.js'
@@ -50,7 +51,11 @@ function table(headers, rows) {
   head.append(heading)
   for (const values of rows) {
     const row = node('tr')
-    for (const value of values) row.append(node('td', value ?? ''))
+    values.forEach((value,i) => {
+      const cell = node('td', value ?? '')
+      cell.dataset.heading = headers[i]
+      row.append(cell)
+    })
     body.append(row)
   }
   table.append(head, body)
@@ -73,7 +78,7 @@ function preference() {
 export const views = {
   issues: ['Quality issues', 'Findings, affected terms and check coverage.'],
   compare: ['Compare', 'Compare two ontology versions by their terms and statements.'],
-  interoperability: ['Interoperability', 'Assess alignment with a reference ontology.'],
+  interoperability: ['Interoperability', 'Compare alignment, definition generality and scientific field coverage.'],
   terms: ['Term database', 'Browse ontology terms and the bundled vocabulary snapshots.'],
   settings: ['Settings', 'Review preferences and service capabilities.'],
   about: ['About OntoReview', 'Ontology documentation, review and quality checks.'],
@@ -368,62 +373,35 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
 
   function pairForm(profile, jobs) {
     const candidates = jobs.filter(job => job.profile === 'rules' && job.state === 'completed')
-    const panel = card(profile === 'compare' ? 'Choose versions' : 'Choose source and reference')
+    const panel = card(profile === 'compare' ? 'Choose versions' : 'Choose source and references')
     if (candidates.some(job => /\.zip$/i.test(job.original_name))) panel.append(paragraph('Project comparisons and reference alignment use each root ontology.'))
     if (candidates.length < 2) {
       panel.append(paragraph('Upload and assess two ontology files to run this analysis.'), link('Upload an ontology', '#build'))
       root.append(panel)
       return
     }
-    const saved = chosen[profile] || []
-    let source = candidates.find(job => job.id === saved[0])?.id || candidates[profile === 'compare' ? 1 : 0].id
-    let reference = candidates.find(job => job.id === saved[1])?.id || candidates[profile === 'compare' ? 0 : 1].id
-    const fields = node('div', '', 'review-toolbar')
-    const advanced = fold('Alignment settings')
-    const alignment = node('form','','tool-grid')
-    const classes = node('input')
-    classes.type = 'checkbox'
-    const only = node('label','','tool-tick')
-    only.append(classes,'Classes only')
-    for (const [key,label,value] of [
-      ['tau','Minimum match strength',0.5],['c_lex','Lexical confidence',0.9],
-      ['rho_sub','Subsumption weight',0.8],['gamma','Discount per hierarchy step',0.8],
-      ['k_max','Maximum hierarchy steps',3],
-    ]) {
-      const row = node('label',label,'review-field')
-      const input = node('input')
-      input.type = 'number'
-      input.name = key
-      input.required = true
-      input.min = ['rho_sub','gamma'].includes(key) ? 0.01 : 0
-      input.max = key === 'k_max' ? 6 : 1
-      input.step = key === 'k_max' ? 1 : 0.01
-      input.value = value
-      row.append(input)
-      alignment.append(row)
+    if (profile === 'interoperability') {
+      scoringForm(panel, candidates, chosen[profile], {
+        config: config(), picker, button, paragraph, runOptions, submit: runAnalysis, feedback,
+        remember: selection => { chosen[profile] = selection },
+      })
+      root.append(panel)
+      return
     }
-    advanced.append(only,alignment)
-    const run = button(profile === 'compare' ? 'Compare versions' : 'Assess alignment', async () => {
-      const body = {profile, source_job_id: source, reference_job_id: reference}
-      if (profile === 'interoperability') {
-        if (!alignment.checkValidity()) { advanced.open = true; alignment.reportValidity(); return }
-        body.alignment = {classes_only:classes.checked}
-        for (const field of alignment.elements) body.alignment[field.name] = field.valueAsNumber
-      }
+    const saved = chosen[profile] || []
+    let source = candidates.find(job => job.id === saved[0])?.id || candidates[1].id
+    let reference = candidates.find(job => job.id === saved[1])?.id || candidates[0].id
+    const fields = node('div', '', 'review-toolbar')
+    const run = button('Compare versions', async () => {
       run.disabled = true
       try {
-        await runAnalysis(body)
-      } catch (error) { feedback(error.message); run.disabled = source === reference }
+        await runAnalysis({profile,source_job_id:source,reference_job_id:reference})
+      } catch (error) { feedback(error.message); change() }
     }, true)
     const change = () => { chosen[profile] = [source, reference]; run.disabled = source === reference }
-    fields.append(picker(profile === 'compare' ? 'Previous version' : 'Source ontology', runOptions(candidates), source, id => { source = id; change() }),
-      picker(profile === 'compare' ? 'Current version' : 'Reference ontology', runOptions(candidates), reference, id => { reference = id; change() }))
-    panel.append(fields)
-    panel.append(paragraph(profile === 'compare'
-      ? 'Terms are matched by IRI. The report lists added, removed and modified terms and changed ontology metadata.'
-      : 'Uses shared IRIs, labels, synonyms, asserted mappings and hierarchy traversal. Scores cover alignment with this reference. Full CDI and SI scores require models that are not enabled on this service.'))
-    if (profile === 'interoperability') panel.append(advanced)
-    panel.append(run)
+    fields.append(picker('Previous version', runOptions(candidates), source, id => { source = id; change() }),
+      picker('Current version', runOptions(candidates), reference, id => { reference = id; change() }))
+    panel.append(fields,paragraph('Terms are matched by IRI. The report lists added, removed and modified terms and changed ontology metadata.'),run)
     change()
     root.append(panel)
   }
@@ -459,11 +437,12 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
     root.append(panel)
   }
   function interoperability(document, job) {
-    const panel = card(`${document.inputs[0].name} against ${document.inputs[1].name}`)
-    const summary = document.summary
-    panel.append(stats([['Alignment', summary.align.toFixed(3)], ['Aligned entities', `${summary.n_aligned_entities} / ${summary.n_entities}`],
-      ['Definition coverage', `${Math.round(summary.definition_coverage * 100)}%`]]),
-    paragraph('Alignment is the mean weighted match strength, from 0 to 1. It is not the full CDI or SI score. Lexical matches are candidates for review, not proof of semantic equivalence.'), downloads(job))
+    const names = document.inputs.slice(1).map(item => item.name)
+    const panel = card(document.inputs[0].name + ' against ' + names.join(', '))
+    panel.classList.add('score-report')
+    panel.dataset.featurehubPrivate = ''
+    scoreSummary(panel,document,{stats,paragraph,table})
+    panel.append(downloads(job))
     const output = node('div')
     const settings = document.alignment
     if (settings) {
@@ -473,6 +452,8 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
         ['Minimum match strength',settings.tau],['Lexical confidence',settings.c_lex],
         ['Subsumption weight',settings.rho_sub],['Discount per hierarchy step',settings.gamma],
         ['Maximum hierarchy steps',settings.k_max],
+        ...(document.provenance?.model ? [['CDI weight',settings.beta],['CDI threshold',settings.theta]] : []),
+        ...(settings.scoring === 'si' ? [['Field coverage threshold',settings.theta_s],['Minimum field probability',settings.p_min]] : []),
       ]))
       panel.append(info)
     }
@@ -480,8 +461,12 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
     const more = button('Show more entities', () => { shown += 100; draw() })
     function draw() {
       const rows = document.entities.filter(item => [item.label, item.entity, item.best_target, item.method].join(' ').toLowerCase().includes(query.toLowerCase()))
-      output.replaceChildren(paragraph(`${rows.length} entities`), table(['Source entity', 'Best target', 'Relation', 'Strength', 'Method'],
-        rows.slice(0, shown).map(row => [row.entity, row.best_target || 'No match', row.relation, row.a_e, row.method])))
+      const full = document.summary.gen != null
+      const extra = full ? ['Generality','Specificity level'] : []
+      const labels = new Map(document.references?.map(ref => [ref.id, ref.name]) || [])
+      output.replaceChildren(paragraph(rows.length + ' entities'), table(['Source entity', 'Best target', 'Reference', 'Relation', 'Strength', 'Method', ...extra],
+        rows.slice(0, shown).map(row => [row.entity, row.best_target || 'No match', labels.get(row.target_ontology) || '', row.relation, row.a_e, row.method,
+          ...(full ? [row.predicted_level ? row.gen.toFixed(3) : row.is_class ? 'No definition' : 'Not applicable', row.predicted_level || ''] : [])])))
       more.hidden = shown >= rows.length
     }
     panel.append(search('Search entities or matches', value => { query = value; shown = 100; draw() }), output, more)
@@ -556,10 +541,10 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
         catch { feedback('This browser does not allow saved preferences') }
       }), paragraph('This filter affects the display only.'),
       table(['Capability', 'Current setting'], [['Quality checks', 'Built-in rules, OntoCheck, IRI checks, ROBOT and HermiT or ELK'], ['Imports', 'Not loaded'],
-        ['Comparison', 'IRI matching and statement changes'], ['Interoperability', 'Local reference alignment'],
+        ['Comparison', 'IRI matching and statement changes'], ['Interoperability', 'Reference alignment, CDI and SI'],
         ['AI drafts', !config().draft_daily_limit ? 'Unavailable' : config().isGuest ? 'Sign in for optional drafts' :
           'OpenAI, up to ' + config().draft_daily_limit + ' requests per day. Only after you confirm the preview.'],
-        ['External checks', 'Preview and approve each request in Quality issues'], ['Full CDI and SI', 'Unavailable'], ['Upload limit', `${Math.round(config().max_upload_bytes / 1024 / 1024)} MiB per file`],
+        ['External checks', 'Preview and approve each request in Quality issues'], ['Upload limit', `${Math.round(config().max_upload_bytes / 1024 / 1024)} MiB per file`],
         ['Saved results', 'Retained until deleted from run history']]))
     } else if (view === 'about') {
       panel.append(paragraph(`OntoReview ${config().engine_version || ''} provides the assessment, comparison and alignment engines.`),
@@ -578,7 +563,7 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
         ['AI drafts', 'Sign in and open Review fixes. Draft a description, definition, domain or range, or refine an existing definition. Select up to five fields and preview each context before sending it to OpenAI. You can stop between requests. Reopen the review to find completed drafts. Edit and accept each change separately. Every request counts towards the daily limit, including failed attempts.'],
         ['Documentation', 'Select Build from this input on a saved report to reuse its source and settings. Documentation needs a title, description, license and creators by default. Change this in Documentation settings.'],
         ['Compare', 'Upload and assess both versions, then choose the previous and current runs. The comparison is saved in run history.'],
-        ['Interoperability', 'Upload and assess a source and a reference ontology. Inspect alignment strengths and the evidence behind each match. The hosted profile does not calculate full CDI or SI scores.'],
+        ['Interoperability', 'Assess a source and up to five reference ontologies. Choose alignment alone, CDI for definition generality or SI to include scientific field coverage. Select fields manually or use automatic classification. Scoring uses a local model for up to 200 distinct definitions. Every run retains its own input snapshots.'],
         ['Term database', 'Browse the terms extracted from your ontology or search the bundled reference vocabularies. Older runs can build their term index from the saved input.'],
         ['Organisations and history', 'Choose a workspace in the sidebar. Its members share the saved runs. Delete removes that run and its files. Comparisons keep their own input snapshots, so delete those runs too when removing all copies of an ontology.'],
       ]) panel.append(node('h3', title), paragraph(text))

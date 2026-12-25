@@ -2,7 +2,7 @@
 
 A web service companion to [OntoReview](https://github.com/sensein/ontoreview), for assessing ontologies in personal and organisation workspaces.
 
-The service supports Keycloak sign-in, personal and existing organisation workspaces, private S3 uploads, isolated assessment workers and persistent history. Upload RDF or a self-contained LinkML schema, configure checks, review fixes and generate a revised copy. [Local projects](docs/interface-map.md#local-projects) support RDF imports, multilingual websites, collections and competency questions. Export a website, portable HTML, Markdown or a MyST project. Compare saved versions, assess reference alignment and browse terms. The [interface map](docs/interface-map.md) covers each original action and its hosted limits.
+The service supports Keycloak sign-in, personal and existing organisation workspaces, private S3 uploads, isolated assessment workers and persistent history. Upload RDF or a self-contained LinkML schema, configure checks, review fixes and generate a revised copy. [Local projects](docs/interface-map.md#local-projects) support RDF imports, multilingual websites, collections and competency questions. Export a website, portable HTML, Markdown or a MyST project. Compare saved versions, measure [alignment, CDI and SI](docs/interface-map.md#interoperability-scoring) and browse terms. The [interface map](docs/interface-map.md) covers each original action and its hosted limits.
 
 When enabled, signed-in reviewers can request an AI draft for an eligible fix. [Setup and quotas](docs/interface-map.md#optional-ai-drafting) describe the separate API credential and daily limits.
 
@@ -63,6 +63,13 @@ uv run --locked ontoreview-web-check tests/fixtures/example.ttl
 
 CI runs the full suite against PostgreSQL on both supported Python versions. Identity tests exercise PKCE and signed ID tokens through a simulated provider. Storage tests use controlled S3 responses. These tests do not establish live identity configuration, bucket permissions or Kubernetes isolation.
 
+For local CDI and SI, set the model directory and install the pinned assets before running the worker. The production image includes them.
+
+```sh
+export ONTOREVIEW_NLI_DIR="$PWD/.runtime/nli"
+uv run --locked python scripts/install-nli.py "$ONTOREVIEW_NLI_DIR"
+```
+
 ## Source map
 
 | Module | Purpose |
@@ -73,7 +80,7 @@ CI runs the full suite against PostgreSQL on both supported Python versions. Ide
 | `identity.py` | Native Keycloak organisation membership adapter |
 | `database.py`, `migrations/` | Persistence, quotas and atomic queue transitions |
 | `storage.py` | S3 operations and short-lived download links |
-| `engine.py` | Adapters for upstream quality checks, version comparison and local-reference alignment |
+| `engine.py` | Adapters for upstream quality checks, version comparison and interoperability |
 | `reviews.py`, `contracts.py` | Authorized result retrieval, input snapshots and bounded analysis contracts |
 | `dispatcher.py` | Queue leases, isolated Kubernetes Jobs and private result storage |
 | `worker.py` | Bounded input staging and one assessment per disposable pod |
@@ -81,4 +88,4 @@ CI runs the full suite against PostgreSQL on both supported Python versions. Ide
 
 Coverage lists enabled evaluators, failures, skipped metrics and their reasons. ROBOT and the selected reasoner (HermiT or ELK) each have a 90-second limit and evaluate only uploaded axioms. Ordinary assessments stay offline. Signed-in reviewers can separately preview and approve OOPS!, live IRI resolution, OLS or endpoint checks from **Quality issues → External checks**. IRI verification uses the bundled vocabulary snapshots and retains their provenance. Older reports keep their original coverage. Use **Run current checks** to save a new assessment from a retained upload.
 
-Organisation creation and invitations, automatic retention cleanup, cancellation and full model-based CDI/SI scores are not yet available. The [architecture document](docs/architecture.md) describes the implemented boundaries and deployment requirements.
+Organisation creation and invitations, automatic retention cleanup and cancellation remain unavailable. The [architecture document](docs/architecture.md) describes the implemented boundaries and deployment requirements.

@@ -253,7 +253,13 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
 
     @app.get("/api/config")
     def config():
+        from ontoreview.quality_checks.cdi.si import OECD_FOS
+
+        from .contracts import MAX_REFERENCES
+
         return {
+            "scientific_fields": OECD_FOS,
+            "max_references": MAX_REFERENCES,
             "environment": settings.environment,
             "login_configured": settings.login_configured,
             "max_upload_bytes": settings.max_upload_bytes,

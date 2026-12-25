@@ -7,3 +7,4 @@
 !src/**
 !scripts/
 !scripts/install-quality-runtime.py
+!scripts/install-nli.py

@@ -50,6 +50,11 @@ jobs:
           python scripts/install-quality-runtime.py "$RUNNER_TEMP/quality"
           echo "$RUNNER_TEMP/quality" >> "$GITHUB_PATH"
           echo "NLTK_DATA=$RUNNER_TEMP/quality/nltk_data" >> "$GITHUB_ENV"
+      - name: Install pinned offline classifier for parity tests
+        if: matrix.python == '3.12'
+        run: |
+          uv run --locked python scripts/install-nli.py "$RUNNER_TEMP/nli"
+          echo "ONTOREVIEW_NLI_DIR=$RUNNER_TEMP/nli" >> "$GITHUB_ENV"
       - name: Check formatting and imports
         run: |
           uv run --locked ruff check src tests

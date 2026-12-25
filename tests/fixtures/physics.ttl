@@ -1,0 +1,13 @@
+@prefix ex: <https://example.org/physics#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+
+<https://example.org/physics> a owl:Ontology ;
+    owl:versionInfo "1.0" ;
+    dct:title "Physical sciences"@en ;
+    dct:description "Physics, optics, and laboratory experiments."@en .
+
+ex:Measurement a owl:Class ; rdfs:label "Measurement"@en .
+ex:Instrument a owl:Class ; rdfs:label "Instrument"@en .

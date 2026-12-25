@@ -143,7 +143,7 @@ async function loadHistory() {
     element('empty').hidden = data.jobs.length !== 0
     for (const job of data.jobs) {
       const row = document.createElement('tr')
-      cell(row, job.profile === 'rules' ? job.original_name + (job.output && job.output !== 'check' ? ' — ' + outputName(job.output) : '') : job.profile === 'compare' ? 'Version comparison' : 'Reference alignment')
+      cell(row, job.profile === 'rules' ? job.original_name + (job.output && job.output !== 'check' ? ' — ' + outputName(job.output) : '') : job.profile === 'compare' ? 'Version comparison' : ({si:'Scientific interoperability',cdi:'Cross-domain interoperability'}[job.summary?.scoring] || 'Reference alignment'))
       cell(row, job.state).className = 'status'
       cell(row, new Date(job.created_at).toLocaleString())
       cell(row, job.summary ? job.profile === 'compare' ? `${job.summary.added} added, ${job.summary.removed} removed, ${job.summary.modified} modified` :

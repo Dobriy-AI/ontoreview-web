@@ -15,7 +15,7 @@ from fastapi import HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import batches, drafts, external, progress
-from .contracts import MAX_RESULT, SCHEMAS, bundle_inputs
+from .contracts import MAX_INPUT, MAX_REFERENCES, MAX_RESULT, SCHEMAS, bundle_inputs
 from .database import QueueFull, ReviewConflict, engine_revision
 from .options import Alignment, JobOptions
 
@@ -40,6 +40,9 @@ class AnalysisRequest(BaseModel):
     source_job_id: UUID
     review_version: int | None = Field(default=None, ge=1, strict=True)
     reference_job_id: UUID | None = None
+    additional_reference_job_ids: list[UUID] = Field(
+        default_factory=list, max_length=MAX_REFERENCES - 1
+    )
     options: JobOptions | None = None
     alignment: Alignment | None = None
 
@@ -164,9 +167,27 @@ def register_reviews(app, db, objects, settings, workspace_access, current_user,
             if body.reference_job_id == body.source_job_id:
                 raise HTTPException(422, "Choose two different ontology runs")
             ids.append(body.reference_job_id)
+        if body.additional_reference_job_ids and body.profile != "interoperability":
+            raise HTTPException(422, "Additional references require an interoperability run.")
+        ids.extend(body.additional_reference_job_ids)
+        if len(set(ids)) != len(ids):
+            raise HTTPException(422, "Choose distinct source and reference runs.")
+        if (
+            body.alignment
+            and body.alignment.reference_domains
+            and len(body.alignment.reference_domains) != len(ids) - 1
+        ):
+            raise HTTPException(422, "Provide field selections for each reference.")
         rows = [db.job(workspace_id, ident) for ident in ids]
         if any(not row or row["profile"] != "rules" or row["state"] != "completed" for row in rows):
             raise HTTPException(404, "A completed ontology run was not found in this workspace")
+        if sum(row["source_bytes"] for row in rows) > 2 * MAX_INPUT:
+            raise HTTPException(413, "Source and references together must fit within 20 MiB.")
+        if (
+            body.profile == "interoperability"
+            and len({r["source_sha256"] for r in rows[1:]}) != len(rows) - 1
+        ):
+            raise HTTPException(422, "Each reference must have different content.")
         if body.profile != "rules" and body.options is not None:
             raise HTTPException(422, "Build settings apply to a single input")
         options = body.options or JobOptions()
