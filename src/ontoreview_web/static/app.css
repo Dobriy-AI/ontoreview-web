@@ -10,6 +10,7 @@ button, a, input, select { touch-action: manipulation; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--or-primary); outline-offset: 3px; }
 .skip { position: fixed; left: 16px; top: -60px; z-index: 30; }
+.skip:not(:focus) { clip-path: inset(50%); }
 .skip:focus { top: 12px; padding: 12px; background: white; }
 .service-shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
 .service-shell > aside { display: flex; flex-direction: column; padding: 22px 14px; min-width: 0; height: 100dvh; position: sticky; top: 0; overflow-y: auto; }

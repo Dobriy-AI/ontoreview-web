@@ -80,6 +80,8 @@ try {
   await second.close()
 
   const desc = row(page,'Add a description')
+  assert.equal(await desc.locator('[type="checkbox"]').isChecked(),false)
+  await desc.getByText('Accept',{exact:true}).click()
   await desc.getByText('Undo',{exact:true}).click()
   assert.equal(await desc.locator('[type="checkbox"]').isChecked(),false)
   await desc.getByText('Accept',{exact:true}).click()

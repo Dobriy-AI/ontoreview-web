@@ -12,7 +12,7 @@ The web service reads the upstream navigation, CSS and output labels from the pi
 | Review and repair | Quality issues → Review fixes | Upstream FixSession suggestions, required fields, options, triple previews, safe selection and manual review. Save a separate copy with a patch and a change record. Review up to 1,000 suggestions and apply up to 250 decisions per copy within 64 KiB. |
 | Preview the impact of a fix | Quality issues → Review fixes → open a suggestion | Compare the built-in findings each proposed option would resolve and introduce alongside the statements it changes. Switching options requires a fresh acceptance. |
 | Resume a review | Run history → Resume review | Save changed fields, options, selections, last edited finding and explicitly kept drafts to the server. Undo a selection without losing edits. Ignore once or remember a matching suggestion for the same reviewer, workspace and ontology. Show ignored → Restore reverses that choice. |
-| AI drafts | Quality issues → Review fixes → open an eligible field | Sign in to draft a missing description or definition, or suggest a domain or range from the available choices. Preview the text, confirm sending it to OpenAI, then review and edit before saving. Only the value you accept goes into the normal repair flow. |
+| AI drafts | Quality issues → Review fixes → AI drafts and definition refinement | Sign in to refine definitions or draft missing descriptions, definitions, domains or ranges. Preview the text, confirm sending it to OpenAI, then review and edit before saving. Only the value you accept goes into the normal repair flow. |
 | Verify edits | Quality issues → Check revised copy | The immediate summary compares built-in findings. Rechecking saves the revised file as a separate input for a full run, comparison or later builds. The earlier assessment keeps its original counts. |
 | Website | Build → Website | ZIP of the upstream static site. Select single or multi-page layout, optional standalone HTML and files for machine readers. No deployment scripts or direct publishing. |
 | Portable document | Build → Single HTML file | Self-contained HTML download. Generated HTML is always downloaded as an attachment. |
@@ -27,7 +27,7 @@ The web service reads the upstream navigation, CSS and output labels from the pi
 ## Remaining local workflows
 
 - Multi-file projects, import trees, collection sites, custom themes, project configuration and competency questions need a bounded set of related inputs. A hosted worker currently processes one upload or two approved snapshots.
-- Local AI models, custom provider configuration, automatic batch drafts and rewriting existing definitions remain local features. Hosted drafts use the pinned prompts with the context available in the saved assessment.
+- Local AI models, custom provider configuration, and unattended drafting remain local features. Hosted drafts use the pinned prompts with the context available in the saved assessment.
 - Live repository lookups, endpoint checks and OOPS! would send information outside the worker. The worker has no network access.
 - Full CDI generality and scientific interoperability need the original models and domain references. Alignment alone cannot supply those scores.
 - Editing the term database, plugins and local publishing tools remain outside this release.
@@ -50,7 +50,9 @@ The [recovery browser test](../scripts/reviews.browser.test.mjs) uses a disposab
 
 ## Optional AI drafting
 
-Run migration 004 before enabling drafts. Set `ONTOWEB_OPENAI_API_KEY` only on the API deployment. Leaving it empty disables drafting. Workers keep their offline network policy. A preview is local to the service. Only the confirmed POST requests inference. No provider tools, external lookups, automatic retries or bulk generation are enabled.
+Run migrations through 006 before starting the API. Set `ONTOWEB_OPENAI_API_KEY` only on the API deployment. Leaving it empty disables drafting. Workers keep their offline network policy. A preview is local to the service. Only the confirmed POST requests inference. No provider tools, external lookups, automatic retries or background generation are enabled.
+
+Open **AI drafts and definition refinement** to choose up to five fields. New assessments include existing definitions for the upstream FX010 refinement, bounded to 1,000 terms and 1 MiB per assessment. Run current checks on older reports to enable this. Each preview binds the reviewer, assessment, exact provider inputs and model to a short-lived ticket. The browser requests one field at a time after approval. Cancelling leaves the current request to finish and sends no further requests. Each completed response is private to the reviewer and survives reopening the assessment. Review draft moves it into a saved edit. Editing always requires a fresh acceptance. Only accepted changes go to the offline worker. The original property, language handling, patch and record come from the upstream refinement function.
 
 The daily limits default to 20 provider attempts per signed-in account across all workspaces and 500 for the whole deployment. Set `ONTOWEB_DRAFT_DAILY_LIMIT` and `ONTOWEB_DRAFT_SITE_LIMIT` to lower them. Reservations are atomic across replicas and reset at midnight UTC. A failed provider call still consumes one reservation. The counter stores a pseudonymous account identifier, date and count. Guest sessions have no paid requests.
 

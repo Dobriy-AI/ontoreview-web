@@ -2,6 +2,7 @@
 
 import json
 import secrets
+from contextlib import nullcontext
 from hashlib import sha256
 from importlib.metadata import distribution, version
 from pathlib import Path
@@ -56,10 +57,10 @@ class Database:
                     c.execute(p.read_text())
                     c.execute("INSERT INTO schema_migrations(name) VALUES (%s)", (p.name,))
 
-    def draft_allowance(self, user, settings, *, reserve=False):
+    def draft_allowance(self, user, settings, *, reserve=False, needed=1, connection=None):
         """One account across both domains and every workspace, with a service ceiling."""
         account = sha256((user["issuer"] + "\0" + user["subject"]).encode()).hexdigest()
-        with self.pool.connection() as c:
+        with self.pool.connection() if connection is None else nullcontext(connection) as c:
             if reserve:
                 # A short transaction across replicas. Never hold a lock over network I/O.
                 c.execute("SELECT pg_advisory_xact_lock(711382932)")
@@ -82,7 +83,7 @@ class Database:
                 ),
             )
             if reserve:
-                if not remaining:
+                if remaining < needed:
                     raise QueueFull
                 c.execute(
                     """INSERT INTO draft_usage(day,account,attempts) VALUES(%s,%s,1)
@@ -310,11 +311,13 @@ class Database:
         with self.pool.connection() as c:
             return c.execute(
                 """SELECT j.*, EXISTS (SELECT 1 FROM review_progress p
-                    WHERE p.job_id=j.id AND p.reviewer=%s AND NOT p.finished) AS review_in_progress
+                    WHERE p.job_id=j.id AND p.reviewer=%s AND NOT p.finished)
+                    OR EXISTS (SELECT 1 FROM draft_candidates d WHERE d.job_id=j.id
+                    AND d.reviewer=%s AND d.candidate IS NOT NULL) AS review_in_progress
                    FROM jobs j WHERE workspace_id=%s AND state!='deleting'
                    AND (%s::timestamptz IS NULL OR created_at<%s::timestamptz)
                    ORDER BY created_at DESC LIMIT %s""",
-                (reviewer, workspace, before, before, limit),
+                (reviewer, reviewer, workspace, before, before, limit),
             ).fetchall()
 
     def job(self, workspace, ident):

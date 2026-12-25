@@ -61,6 +61,7 @@ def validate(entry, item):
         or (entry.option and fields)
         or (entry.status == "accepted" and (item["kind"] == "M" or not (fields or item["options"])))
         or (entry.draft and entry.draft.field not in fields)
+        or (item.get("rule") == "FX010" and not entry.draft)
     ):
         raise HTTPException(422, "Invalid decision for this suggestion.")
     for name, value in entry.values.items():
@@ -81,9 +82,10 @@ class Review:
         self.job = job
         self.reviewer = reviewer
         web = document.get("web", {})
-        if web.get("revision") or not web.get("suggestions"):
+        items = web.get("suggestions", []) + web.get("refinements", [])
+        if web.get("revision") or not items:
             raise HTTPException(404, "No editable suggestions for this assessment.")
-        self.items = {s["id"]: s for s in web["suggestions"]}
+        self.items = {s["id"]: s for s in items}
         self.source = document["source"]["sha256"]
         iri = document.get("ontology", {}).get("iri")
         # No global identity for anonymous ontologies. Only match the exact input.
@@ -128,6 +130,11 @@ class Review:
     def read(self):
         with self.db.pool.connection() as c:
             saved = self.current(c)
+            pending = c.execute(
+                """SELECT suggestion_id, candidate FROM draft_candidates
+                WHERE job_id=%s AND reviewer=%s AND candidate IS NOT NULL ORDER BY started_at""",
+                (self.job, self.reviewer),
+            ).fetchall()
             matches = c.execute(
                 """SELECT fingerprint FROM review_ignores WHERE workspace_id=%s AND reviewer=%s
                    AND ontology=%s AND fingerprint=ANY(%s)""",
@@ -140,6 +147,7 @@ class Review:
             ).fetchall()
         ignored = {x["fingerprint"] for x in matches}
         return {
+            "pending": {row["suggestion_id"]: row["candidate"] for row in pending},
             "version": saved["version"],
             "entries": saved["entries"],
             "last": saved["last_edited"],
@@ -163,6 +171,12 @@ class Review:
                         receipt(secret, self.job, self.reviewer, entry.id, draft),
                     ):
                         raise HTTPException(422, "This AI draft could not be verified.")
+                    if draft != old.get("draft"):
+                        c.execute(
+                            """DELETE FROM draft_candidates WHERE job_id=%s AND reviewer=%s
+                               AND suggestion_id=%s AND candidate->>'receipt'=%s""",
+                            (self.job, self.reviewer, entry.id, entry.draft.receipt),
+                        )
                 entries[entry.id] = entry.model_dump(exclude_none=True)
             # Apply bulk selections in at most two queries. A restore and a new
             # acceptance may be coalesced into a single save.

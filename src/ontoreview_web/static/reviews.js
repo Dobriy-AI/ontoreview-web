@@ -251,11 +251,15 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
     }
     heading.append(coverage)
     root.append(heading)
-    if (web.suggestions?.length && !web.revision) {
+    if ((web.suggestions?.length || web.refinements?.length) && !web.revision) {
       const panel = card()
       const endpoint = '/api/workspaces/' + workspace() + '/jobs/' + job.id + '/drafts/'
       const drafts = config().draft_daily_limit ? {} : null
       if (drafts && !config().isGuest) {
+        const batch = '/api/workspaces/' + workspace() + '/jobs/' + job.id + '/draft-batch/'
+        drafts.batch = (action,body) => api(batch + action,{
+          method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
+        })
         drafts.request = (id,send) => api(endpoint + encodeURIComponent(id),send ? {
           method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:true}),
         } : {})
@@ -523,7 +527,7 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
         ['Quality issues', 'Choose a saved run, filter by severity or search a term IRI. Expand an issue to read the findings and affected terms. Check coverage shows exactly which evaluators ran.'],
         ['Review fixes', 'Select safe changes, fill in missing values or inspect the proposed additions and removals. Download the revised ontology, patch and record. The original stays in your workspace.'],
         ['Resume a review', 'Choose Resume review in Run history to return to your last edit. Decisions and kept drafts are private to you. Ignore hides a finding on this run. Ignore in future builds remembers matching suggestions for this ontology in this workspace. Use Show ignored and Restore to undo it.'],
-        ['AI drafts', 'Sign in and open a missing description, definition, domain or range under Review fixes. Preview the context before sending it to OpenAI. Use a suggestion, edit it and save a revised copy. Every request counts towards the daily limit, including failed attempts.'],
+        ['AI drafts', 'Sign in and open Review fixes. Draft a description, definition, domain or range, or refine an existing definition. Select up to five fields and preview each context before sending it to OpenAI. You can stop between requests. Reopen the review to find completed drafts. Edit and accept each change separately. Every request counts towards the daily limit, including failed attempts.'],
         ['Documentation', 'Select Build from this input on a saved report to reuse its source and settings. Documentation needs a title, description, license and creators by default. Change this in Documentation settings.'],
         ['Compare', 'Upload and assess both versions, then choose the previous and current runs. The comparison is saved in run history.'],
         ['Interoperability', 'Upload and assess a source and a reference ontology. Inspect alignment strengths and the evidence behind each match. The hosted profile does not calculate full CDI or SI scores.'],
@@ -578,7 +582,7 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
       const document = await loadResult(job)
       if (token !== generation) return
       let saved
-      if (view === 'issues' && document.web?.suggestions?.length && !document.web.revision) {
+      if (view === 'issues' && (document.web?.suggestions?.length || document.web?.refinements?.length) && !document.web.revision) {
         try {
           saved = await api('/api/workspaces/' + workspace() + '/jobs/' + job.id + '/review')
         } catch (error) { saved = {error:error.message} }

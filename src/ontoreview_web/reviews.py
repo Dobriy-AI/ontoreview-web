@@ -14,7 +14,7 @@ from uuid import UUID
 from fastapi import HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import drafts, progress
+from . import batches, drafts, progress
 from .contracts import MAX_RESULT, SCHEMAS, bundle_inputs
 from .database import QueueFull, ReviewConflict, engine_revision
 from .options import Alignment, JobOptions
@@ -109,6 +109,8 @@ def register_reviews(app, db, objects, settings, workspace_access, current_user,
         return progress.Review(
             db, workspace_id, job_id, user["subject"], load_result(workspace_id, job_id)
         )
+
+    batches.register(app, db, settings, workspace_access, load_result)
 
     review_path = "/api/workspaces/{workspace_id}/jobs/{job_id}/review"
 

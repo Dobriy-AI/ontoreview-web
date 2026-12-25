@@ -1,3 +1,4 @@
+import {draftBatch} from './batch.js'
 import {draftControl} from './drafts.js'
 import {choice,fold,node} from './build.js'
 
@@ -139,15 +140,21 @@ function editor(item, entry, changed, drafts) {
     entry.values = Object.fromEntries(Object.entries(fields).map(([name,input]) => [name,input.value]))
     entry.option = index
   }
-  if (item.fields.length) box.addEventListener('input', () => changed('accepted'))
-  return {box,decision,capture}
+  if (item.fields.length) box.addEventListener('input', () => changed(entry.draft ? 'editing' : 'accepted'))
+  function useDraft(draft) {
+    const {model,field,value,receipt} = draft
+    entry.draft = {model,field,value,receipt}
+    fields[field].value = value
+    fields[field].dispatchEvent(new Event('input',{bubbles:true}))
+  }
+  return {box,decision,capture,useDraft}
 }
 
 export function fixReview(web, submit, feedback, drafts, saved, progress) {
   const panel = fold('Review fixes (' + web.suggestion_count + ')',Boolean(web.missing?.length))
   panel.classList.add('fix-review')
   panel.dataset.featurehubPrivate = ''
-  if (saved.last) panel.open = true
+  if (saved.last || Object.keys(saved.pending || {}).length) panel.open = true
   panel.append(node('p','Select changes to save in a new copy. Your original file and report stay intact.','or-hint'))
   if (web.suggestion_count > web.suggestions.length) panel.append(node('p','Showing the first ' + web.suggestions.length + ' suggestions within the report size limit.','tool-note'))
   if (drafts && web.suggestions.some(item => item.kind === 'U' && ['OR002','OR011','OR012','OR013'].includes(item.rule))) {
@@ -161,10 +168,14 @@ export function fixReview(web, submit, feedback, drafts, saved, progress) {
     }
     panel.append(hint)
   }
+  if (drafts?.batch) {
+    const batch = draftBatch(web,saved.pending || {},drafts.batch,useDraft)
+    if (batch) panel.append(batch)
+  }
   const toolbar = node('div','','tool-actions')
   const safe = node('button','Select safe fixes','or-button')
   const clear = node('button','Clear selection','or-button')
-  const filter = choice([['all','All suggestions'],['required','Required for docs'],['safe','Safe fixes'],['fields','Needs your input'],['manual','Manual review'],['selected','Selected']], 'all')
+  const filter = choice([['all','All suggestions'],...(drafts?.batch ? [['drafts','AI drafts']] : []),['required','Required for docs'],['safe','Safe fixes'],['fields','Needs your input'],['manual','Manual review'],['selected','Selected']], 'all')
   filter.setAttribute('aria-label','Filter suggestions')
   const ignored = node('button','','or-button')
   toolbar.append(filter,safe,clear,ignored)
@@ -177,7 +188,8 @@ export function fixReview(web, submit, feedback, drafts, saved, progress) {
   actions.append(go,status)
   panel.append(progress.bar,toolbar,list,more,actions)
   const future = new Set(saved.future)
-  const rows = web.suggestions.map(item => {
+  const rows = [...(web.refinements || []).filter(item => saved.entries[item.id]),...web.suggestions].map(makeRow)
+  function makeRow(item) {
     const row = node('div','','fix-row')
     const tick = node('input')
     tick.type = 'checkbox'
@@ -226,7 +238,7 @@ export function fixReview(web, submit, feedback, drafts, saved, progress) {
       accept.hidden = tick.disabled
       once.hidden = always.hidden = hidden()
       restore.hidden = !hidden()
-      badge.textContent = {accepted:'Accepted',ignored:'Ignored once',future:'Ignored in future builds'}[entry.status] || ''
+      badge.textContent = {accepted:'Accepted',ignored:'Ignored once',future:'Ignored in future builds',editing:entry.draft ? 'AI draft for review' : ''}[entry.status] || ''
       badge.hidden = !badge.textContent
       const count = item.checked?.options?.[entry.option]?.new_findings?.length
       warning.hidden = !count || hidden()
@@ -237,7 +249,7 @@ export function fixReview(web, submit, feedback, drafts, saved, progress) {
       if (value === 'accepted' && manual) return
       entry.status = value
       display()
-      if (tick.checked && (item.fields.length || edit)) open().capture()
+      if (edit || (tick.checked && item.fields.length)) open().capture()
       progress.change(structuredClone(entry))
       if (!bulk) sync()
     }
@@ -251,8 +263,22 @@ export function fixReview(web, submit, feedback, drafts, saved, progress) {
     always.onclick = () => { set('future'); redraw() }
     restore.onclick = () => { set('editing'); reveal(item.id) }
     display()
-    return {row,tick,details,item,open,hidden,set}
-  })
+    return {row,tick,details,item,open,hidden,set,entry}
+  }
+  async function useDraft(item,draft) {
+    let target = rows.find(row => row.item.id === item.id)
+    if (!target) {
+      target = makeRow(item)
+      rows.unshift(target)
+    }
+    const {entry} = target
+    if ((entry.status !== 'editing' || entry.values[draft.field]) &&
+        !confirm('Replace the current decision and text with this draft for review?')) return false
+    entry.status = 'editing'
+    reveal(item.id)
+    target.open().useDraft(draft)
+    return progress.flush()
+  }
   let limit = 20
   let showIgnored = false
   function redraw() {
@@ -262,8 +288,8 @@ export function fixReview(web, submit, feedback, drafts, saved, progress) {
     ignored.disabled = !count
     ignored.setAttribute('aria-pressed',String(showIgnored))
     filter.disabled = showIgnored
-    const subset = rows.filter(({item,tick,hidden}) => showIgnored ? hidden() : !hidden() && ({
-      all:true,required:item.required,safe:item.safe,fields:item.fields.length,
+    const subset = rows.filter(({item,tick,hidden,entry}) => showIgnored ? hidden() : !hidden() && ({
+      all:true,drafts:Boolean(entry.draft),required:item.required,safe:item.safe,fields:item.fields.length,
       manual:tick.disabled,selected:tick.checked,
     })[filter.value])
     list.replaceChildren(...subset.slice(0,limit).map(r => r.row))

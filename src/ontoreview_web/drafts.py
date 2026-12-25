@@ -55,6 +55,22 @@ class Draft:
 def prepare(document, suggestion_id):
     """Reuse the pinned prompts. Only saved fields may supply model input."""
     web = document.get("web", {})
+    if not web.get("revision"):
+        for item in web.get("refinements", []):
+            if item["id"] == suggestion_id:
+                draft = Draft(
+                    "definition",
+                    prompt(
+                        "refine",
+                        context=item["context"],
+                        current=item["current"],
+                        how=prompt("refine_default"),
+                    ),
+                    {},
+                )
+                if not draft.fits():
+                    raise HTTPException(422, "This definition exceeds the draft context limit.")
+                return draft
     item = next((s for s in web.get("suggestions", []) if s["id"] == suggestion_id), None)
     field = FIELDS.get(item["rule"]) if item else None
     if (
@@ -134,7 +150,9 @@ def generate(draft, key):
             isinstance(value, str)
             and value.strip()
             and len(value) <= 4000
+            and "\x00" not in value
             and isinstance(reason, str)
+            and "\x00" not in reason
         ):
             raise ValueError
         if draft.choices and value not in draft.choices:

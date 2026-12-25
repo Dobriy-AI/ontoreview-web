@@ -95,7 +95,13 @@ def describe(suggestion, session):
 def revised_copy(session, decisions, directory, web):
     from ontoreview.fixes.rules import missing_values
 
+    from . import refinements
+
+    available = {item["id"]: item for item in web.get("refinements", [])}
     for decision in decisions:
+        if decision.id in available:
+            refinements.apply(session, decision, available[decision.id])
+            continue
         suggestion = session.get(decision.id)
         if describe(suggestion, session)["fingerprint"] != decision.fingerprint:
             raise ValueError("Suggestion changed")
@@ -182,6 +188,9 @@ def review_outputs(session, options, web):
         preview_options(session, suggestions)
     web["suggestions"] = [describe(s, session) for s in suggestions]
     web["suggestion_count"] = len(session.suggestions)
+    from . import refinements
+
+    web["refinements"] = refinements.candidates(session)
     with TemporaryDirectory(prefix="outputs-") as tmp:
         directory = Path(tmp)
         source = session.source
@@ -217,6 +226,10 @@ def fit_result(result):
     size = len(json.dumps(result))
     if size <= MAX_RESULT:
         return
+    if web.pop("refinements", None):
+        size = len(json.dumps(result))
+        if size <= MAX_RESULT:
+            return
     # Drop optional previews before sacrificing an export or a reviewable suggestion.
     for item in reversed(web.get("suggestions", [])):
         checked = item.get("checked", {})
