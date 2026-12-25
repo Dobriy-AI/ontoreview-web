@@ -12,11 +12,11 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import HTTPException, Query, Request, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
-from . import drafts
+from . import drafts, progress
 from .contracts import MAX_RESULT, SCHEMAS, bundle_inputs
-from .database import QueueFull, engine_revision
+from .database import QueueFull, ReviewConflict, engine_revision
 from .options import Alignment, JobOptions
 
 
@@ -38,6 +38,7 @@ class AnalysisRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     profile: Literal["rules", "compare", "interoperability"]
     source_job_id: UUID
+    review_version: int | None = Field(default=None, ge=1, strict=True)
     reference_job_id: UUID | None = None
     options: JobOptions | None = None
     alignment: Alignment | None = None
@@ -95,11 +96,31 @@ def register_reviews(app, db, objects, settings, workspace_access, current_user,
             raise HTTPException(
                 429, "Daily draft limit reached. Try again after midnight UTC."
             ) from None
+        generated = {**drafts.generate(draft, settings.openai_api_key), "model": drafts.MODEL}
         return {
-            **drafts.generate(draft, settings.openai_api_key),
+            **generated,
             "remaining": remaining,
-            "model": drafts.MODEL,
+            "receipt": progress.receipt(
+                settings.session_secret, job_id, user["subject"], suggestion_id, generated
+            ),
         }
+
+    def review(workspace_id, job_id, user):
+        return progress.Review(
+            db, workspace_id, job_id, user["subject"], load_result(workspace_id, job_id)
+        )
+
+    review_path = "/api/workspaces/{workspace_id}/jobs/{job_id}/review"
+
+    @app.get(review_path)
+    def get_review(request: Request, workspace_id: UUID, job_id: UUID):
+        user, _ = workspace_access(request, workspace_id)
+        return review(workspace_id, job_id, user).read()
+
+    @app.put(review_path)
+    def save_review(request: Request, workspace_id: UUID, job_id: UUID, body: progress.Changes):
+        user, _ = workspace_access(request, workspace_id)
+        return review(workspace_id, job_id, user).save(body, settings.session_secret)
 
     @app.get("/api/workspaces/{workspace_id}/jobs/{job_id}/result")
     def result(request: Request, workspace_id: UUID, job_id: UUID):
@@ -151,7 +172,17 @@ def register_reviews(app, db, objects, settings, workspace_access, current_user,
             raise HTTPException(422, "Alignment settings require an interoperability run")
         if body.alignment:
             options.alignment = body.alignment
-        if options.fixes:
+        binding = None
+        if body.review_version is not None:
+            if body.options is not None or body.profile != "rules":
+                raise HTTPException(422, "Saved reviews only apply to their original assessment.")
+            options = review(workspace_id, body.source_job_id, user).options(
+                body.review_version, rows[0]["options"].get("build", {})
+            )
+            binding = (body.source_job_id, body.review_version)
+        elif options.fixes:
+            if any(d.attribution for d in options.fixes):
+                raise HTTPException(422, "AI attribution requires a verified saved review.")
             if rows[0]["engine_revision"] != engine_revision():
                 raise HTTPException(409, "Run current checks before applying fixes")
             # Regenerate suggestions against identical settings on the authorized source.
@@ -165,10 +196,13 @@ def register_reviews(app, db, objects, settings, workspace_access, current_user,
                 settings.max_active_per_workspace,
                 settings.max_queued_jobs,
                 profile=body.profile,
+                review=binding,
                 options=options.model_dump(exclude_defaults=True),
                 guest_active_limit=settings.max_guest_active_jobs,
                 guest_job_limit=settings.max_guest_jobs,
             )
+        except ReviewConflict:
+            raise HTTPException(409, progress.CONFLICT) from None
         except QueueFull:
             raise HTTPException(
                 429,

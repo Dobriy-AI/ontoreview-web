@@ -1,3 +1,4 @@
+import {reviewProgress} from './progress.js'
 import {fixReview} from './fixes.js'
 import {fold,outputName} from './build.js'
 import {createWorkspacePicker} from './workspace-picker.js'
@@ -80,6 +81,7 @@ export const views = {
 
 export function createReviews({build, root, api, workspace, feedback, runAnalysis, recheck, config}) {
   let generation = 0
+  let active
   let pickers = []
   let timer
   let pickerId = 0
@@ -157,7 +159,7 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
     return group
   }
 
-  function quality(document, job) {
+  function quality(document, job, saved, reload) {
     const web = document.web || {}
     const name = document.ontology?.title || job.original_name
     const heading = card(web.revision ? 'Original assessment — ' + name : name)
@@ -258,7 +260,20 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
           method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:true}),
         } : {})
       }
-      panel.append(fixReview(web, options => runAnalysis({profile:'rules',source_job_id:job.id,options}), feedback, drafts))
+      if (saved.error) {
+        panel.append(paragraph(saved.error))
+        const retry = node('button','Retry loading review','or-button')
+        retry.onclick = reload
+        panel.append(retry)
+      } else {
+        const path = '/api/workspaces/' + workspace() + '/jobs/' + job.id + '/review'
+        const progress = reviewProgress(saved,body => api(path,{
+          method:'PUT',headers:{'Content-Type':'application/json'},body,
+          keepalive:new TextEncoder().encode(body).length < 60000,
+        }),reload)
+        active = {id:job.id,progress}
+        panel.append(fixReview(web, review_version => runAnalysis({profile:'rules',source_job_id:job.id,review_version}), feedback, drafts, saved, progress))
+      }
       root.append(panel)
     }
     const issues = document.issues || []
@@ -507,6 +522,7 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
         ['Build', 'Choose an RDF file, a self-contained LinkML schema or a ZIP. If your file is greyed out, choose All files before opening the picker. ZIP files up to 50 MiB with up to 2,000 entries open in your browser. Only the file you select is uploaded. You can also reuse a saved input. Choose a quality report, website, single HTML file, Markdown or MyST project. Imports are not fetched.'],
         ['Quality issues', 'Choose a saved run, filter by severity or search a term IRI. Expand an issue to read the findings and affected terms. Check coverage shows exactly which evaluators ran.'],
         ['Review fixes', 'Select safe changes, fill in missing values or inspect the proposed additions and removals. Download the revised ontology, patch and record. The original stays in your workspace.'],
+        ['Resume a review', 'Choose Resume review in Run history to return to your last edit. Decisions and kept drafts are private to you. Ignore hides a finding on this run. Ignore in future builds remembers matching suggestions for this ontology in this workspace. Use Show ignored and Restore to undo it.'],
         ['AI drafts', 'Sign in and open a missing description, definition, domain or range under Review fixes. Preview the context before sending it to OpenAI. Use a suggestion, edit it and save a revised copy. Every request counts towards the daily limit, including failed attempts.'],
         ['Documentation', 'Select Build from this input on a saved report to reuse its source and settings. Documentation needs a title, description, license and creators by default. Change this in Documentation settings.'],
         ['Compare', 'Upload and assess both versions, then choose the previous and current runs. The comparison is saved in run history.'],
@@ -518,7 +534,12 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
     root.append(panel)
   }
   async function render(view, jobs = [], requested = '') {
+    if (active && view === 'issues' && (!requested || requested === active.id)) return
     const token = ++generation
+    if (active && !await active.progress.flush()) return
+    if (token !== generation) return
+    active?.progress.dispose()
+    active = null
     clearTimeout(timer)
     pickers.forEach(picker => picker.destroy())
     pickers = []
@@ -529,6 +550,19 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
     if (view === 'terms') { await terms(jobs, token); return }
     if (view !== 'issues') pairForm(view, jobs)
     const profile = view === 'issues' ? 'rules' : view
+    // A bookmarked review can be older than the first page of history.
+    if (view === 'issues' && requested && !jobs.some(j => j.id === requested)) {
+      if (!/^[0-9a-f-]{36}$/.test(requested)) { empty('Invalid assessment link.'); return }
+      try {
+        const requestedJob = await api('/api/workspaces/' + workspace() + '/jobs/' + requested)
+        if (token !== generation) return
+        if (requestedJob.profile !== profile) { empty('Choose an ontology assessment.'); return }
+        jobs = [requestedJob,...jobs]
+      } catch (error) {
+        if (token === generation) empty(error.message)
+        return
+      }
+    }
     const job = selectedRun(jobs, profile, requested)
     if (!job) {
       if (view === 'issues' && !jobs.some(job => job.profile === 'rules')) empty('Upload an ontology to see its quality issues here.')
@@ -539,11 +573,26 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
     try {
       const document = await loadResult(job)
       if (token !== generation) return
+      let saved
+      if (view === 'issues' && document.web?.suggestions?.length && !document.web.revision) {
+        try {
+          saved = await api('/api/workspaces/' + workspace() + '/jobs/' + job.id + '/review')
+        } catch (error) { saved = {error:error.message} }
+        if (token !== generation) return
+      }
+      const reload = () => {
+        active?.progress.dispose()
+        active = null
+        render(view,jobs,job.id)
+      }
       loading.remove()
-      if (view === 'issues') quality(document, job)
+      if (view === 'issues') quality(document, job, saved, reload)
       else if (view === 'compare') comparison(document, job)
       else interoperability(document, job)
     } catch (error) { if (token === generation) { loading.textContent = error.message; feedback(error.message) } }
   }
-  return {render, reset() { chosen = {}; ++generation }}
+  return {render, flush:() => active?.progress.flush() ?? true,
+    dirty:() => active?.progress.dirty() ?? false,
+    reset() { active?.progress.dispose(); active = null; chosen = {}; ++generation }}
+
 }

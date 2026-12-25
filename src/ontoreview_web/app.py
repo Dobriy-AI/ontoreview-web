@@ -50,9 +50,10 @@ def public_job(row):
         "finished_at",
     )
     return {key: row[key] for key in fields} | {
+        "review_in_progress": row.get("review_in_progress", False),
         "output": row.get("options", {}).get("build", {}).get("output", "check")
         if row["profile"] == "rules"
-        else row["profile"]
+        else row["profile"],
     }
 
 
@@ -291,8 +292,12 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
         limit: int = Query(50, ge=1, le=100),
         before: datetime | None = None,
     ):
-        workspace_access(request, workspace_id)
-        return {"jobs": [public_job(row) for row in db.history(workspace_id, limit, before)]}
+        user, _ = workspace_access(request, workspace_id)
+        return {
+            "jobs": [
+                public_job(row) for row in db.history(workspace_id, limit, before, user["subject"])
+            ]
+        }
 
     @app.get("/api/build-options")
     def build_options(request: Request):

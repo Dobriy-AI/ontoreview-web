@@ -23,6 +23,10 @@ def engine_revision():
     return "version:" + version("ontoreview")
 
 
+class ReviewConflict(Exception):
+    pass
+
+
 class QueueFull(Exception):
     pass
 
@@ -121,6 +125,18 @@ class Database:
                             "INSERT INTO workspaces(id,kind,issuer,subject,name) VALUES (%s,'personal',%s,%s,'Personal workspace') ON CONFLICT (id) DO NOTHING",
                             (personal_id, issuer, subject),
                         )
+                        c.execute(
+                            """UPDATE review_progress SET reviewer=%s
+                               WHERE reviewer=%s AND job_id IN
+                               (SELECT id FROM jobs WHERE workspace_id=%s)""",
+                            (subject, guest["subject"], guest["id"]),
+                        )
+                        c.execute(
+                            """INSERT INTO review_ignores
+                               SELECT %s,%s,ontology,fingerprint FROM review_ignores
+                               WHERE workspace_id=%s AND reviewer=%s ON CONFLICT DO NOTHING""",
+                            (personal_id, subject, guest["id"], guest["subject"]),
+                        )
                         # Keep original creator and storage keys so active workers can finish.
                         c.execute(
                             "UPDATE jobs SET workspace_id=%s WHERE workspace_id=%s",
@@ -200,6 +216,7 @@ class Database:
         profile="rules",
         *,
         options=None,
+        review=None,
         guest_active_limit=4,
         guest_job_limit=12,
     ):
@@ -248,7 +265,7 @@ class Database:
             ).fetchone()
             if active or count >= workspace_limit:
                 raise QueueFull()
-            return c.execute(
+            job = c.execute(
                 "INSERT INTO jobs(id,workspace_id,created_by,state,original_name,source_key,engine_revision,profile,options) VALUES (%s,%s,%s,'uploading',%s,%s,%s,%s,%s) RETURNING *",
                 (
                     ident,
@@ -261,6 +278,19 @@ class Database:
                     Jsonb(options or {}),
                 ),
             ).fetchone()
+
+            if review:
+                source, version = review
+                # Bind publication in the same transaction as the queue reservation.
+                if not c.execute(
+                    """UPDATE review_progress p SET submitted_job=%s
+                    FROM jobs j WHERE p.job_id=j.id AND j.workspace_id=%s AND j.id=%s
+                    AND j.state='completed' AND p.reviewer=%s AND p.version=%s AND NOT p.finished
+                    AND p.engine_revision=j.engine_revision AND p.source_sha256=j.source_sha256""",
+                    (ident, workspace, source, subject, version),
+                ).rowcount:
+                    raise ReviewConflict()
+            return job
 
     def enqueue(self, ident, size, digest):
         with self.pool.connection() as c:
@@ -276,11 +306,15 @@ class Database:
                 (ident,),
             )
 
-    def history(self, workspace, limit=50, before=None):
+    def history(self, workspace, limit=50, before=None, reviewer=None):
         with self.pool.connection() as c:
             return c.execute(
-                "SELECT * FROM jobs WHERE workspace_id=%s AND state!='deleting' AND (%s::timestamptz IS NULL OR created_at<%s::timestamptz) ORDER BY created_at DESC LIMIT %s",
-                (workspace, before, before, limit),
+                """SELECT j.*, EXISTS (SELECT 1 FROM review_progress p
+                    WHERE p.job_id=j.id AND p.reviewer=%s AND NOT p.finished) AS review_in_progress
+                   FROM jobs j WHERE workspace_id=%s AND state!='deleting'
+                   AND (%s::timestamptz IS NULL OR created_at<%s::timestamptz)
+                   ORDER BY created_at DESC LIMIT %s""",
+                (reviewer, workspace, before, before, limit),
             ).fetchall()
 
     def job(self, workspace, ident):
@@ -302,15 +336,24 @@ class Database:
                 (uuid4(), seconds),
             ).fetchone()
 
-    def complete(self, ident, lease, result_key, summary):
+    def complete(self, ident, lease, result_key, summary, *, revision_saved=False):
         with self.pool.connection() as c:
-            return (
+            published = (
                 c.execute(
                     "UPDATE jobs SET state='completed',options=options-'fixes',result_key=%s,summary=%s,finished_at=now(),lease_until=NULL WHERE id=%s AND state='running' AND lease_token=%s AND lease_until>now() RETURNING id",
                     (result_key, Jsonb(summary), ident, lease),
                 ).fetchone()
                 is not None
             )
+
+            if published and revision_saved:
+                # A newer edit detaches submitted_job. Never erase work made during a build.
+                c.execute(
+                    """UPDATE review_progress SET finished=true,version=version+1,
+                       entries='{}',last_edited=NULL,updated_at=now() WHERE submitted_job=%s""",
+                    (ident,),
+                )
+            return published
 
     def record_result_key(self, ident, lease, key):
         with self.pool.connection() as c:

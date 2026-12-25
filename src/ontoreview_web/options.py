@@ -75,7 +75,13 @@ class BuildOptions(Options):
         return self
 
 
+class Attribution(Options):
+    model: str = Field(pattern=r"^[a-zA-Z0-9._-]{1,100}$")
+    edited: bool
+
+
 class Decision(Options):
+    attribution: Attribution | None = None
     id: str = Field(pattern=r"^[0-9a-f]{12}$")
     fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
     option: int = Field(default=0, ge=0, le=999)

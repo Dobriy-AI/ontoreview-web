@@ -213,7 +213,16 @@ def process(job, db, objects, workers, settings):
         if not db.record_result_key(job["id"], job["lease_token"], result_key):
             raise RuntimeError("Job lease expired")
         objects.put(result_key, io.BytesIO(result), "application/json")
-        published = db.complete(job["id"], job["lease_token"], result_key, summary)
+        web = document.get("web", {})
+        artifacts = {a["name"] for a in web.get("artifacts", []) if a.get("data")}
+        output = job.get("options", {}).get("build", {}).get("output", "check")
+        export = "ontology.html" if output == "single" else output + ".zip"
+        ready = web.get("revision", {}).get("name") in artifacts and (
+            output == "check" or export in artifacts
+        )
+        published = db.complete(
+            job["id"], job["lease_token"], result_key, summary, revision_saved=ready
+        )
     except Exception:
         db.fail(job["id"], job["lease_token"], "assessment_failed")
         log.warning("Assessment %s failed", job["id"])

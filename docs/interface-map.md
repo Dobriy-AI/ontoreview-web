@@ -10,6 +10,7 @@ The web service reads the upstream navigation, CSS and output labels from the pi
 | Quality check only | Build → Quality check only | Built-in rules, ROBOT, HermiT or ELK, offline IRI checks and local OntoCheck metrics. Open a report to see scope and coverage. |
 | Select rules | Build → Settings → Built-in rules | Change severity or turn a check off. Display filters on Quality issues are independent. |
 | Review and repair | Quality issues → Review fixes | Upstream FixSession suggestions, required fields, options, triple previews, safe selection and manual review. Save a separate copy with a patch and a change record. Review up to 1,000 suggestions and apply up to 250 decisions per copy within 64 KiB. |
+| Resume a review | Run history → Resume review | Save changed fields, options, selections, last edited finding and explicitly kept drafts to the server. Undo a selection without losing edits. Ignore once or remember a matching suggestion for the same reviewer, workspace and ontology. Show ignored → Restore reverses that choice. |
 | AI drafts | Quality issues → Review fixes → open an eligible field | Sign in to draft a missing description or definition, or suggest a domain or range from the available choices. Preview the text, confirm sending it to OpenAI, then review and edit before saving. Only the value you accept goes into the normal repair flow. |
 | Verify edits | Quality issues → Check revised copy | The immediate summary compares built-in findings. Rechecking saves the revised file as a separate input for a full run, comparison or later builds. The earlier assessment keeps its original counts. |
 | Website | Build → Website | ZIP of the upstream static site. Select single or multi-page layout, optional standalone HTML and files for machine readers. No deployment scripts or direct publishing. |
@@ -28,7 +29,15 @@ The web service reads the upstream navigation, CSS and output labels from the pi
 - Local AI models, custom provider configuration, automatic batch drafts and rewriting existing definitions remain local features. Hosted drafts use the pinned prompts with the context available in the saved assessment.
 - Live repository lookups, endpoint checks and OOPS! would send information outside the worker. The worker has no network access.
 - Full CDI generality and scientific interoperability need the original models and domain references. Alignment alone cannot supply those scores.
-- Per-option simulations, persisted unfinished review decisions, editing the term database, plugins and local publishing tools remain outside this release.
+- Per-option simulations, editing the term database, plugins and local publishing tools remain outside this release.
+
+## Private review progress
+
+Run migration 005 before rolling out the dispatcher, workers and API. GET and PUT on `/api/workspaces/{workspace_id}/jobs/{job_id}/review` check membership each time. Changes carry a version and matching fingerprints. In a conflict, keep the current tab open to copy unsaved text before explicitly loading the saved version. Up to 512 KiB of unfinished decisions can be stored per reviewer and run. The existing limit for one published change set still applies.
+
+The client sends a review version for publication. The server revalidates the original input and rebuilds the approved changes from storage. Only successful publication of the revised file and any requested export clears that version. Guest progress transfers with the run at sign-in. Deleting the run removes its drafts. Future ignores store matching digests separately, using the ontology IRI or the exact file hash for anonymous inputs.
+
+The [recovery browser test](../scripts/reviews.browser.test.mjs) uses a disposable loopback account with a stub draft provider and fresh session cookies in `LOCAL_TEST_SESSION` and `LOCAL_SECOND_SESSION`. The stub returns “Original test draft” for the description field.
 
 ## Optional AI drafting
 

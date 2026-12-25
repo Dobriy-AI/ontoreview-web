@@ -31,7 +31,7 @@ class MemoryObjects:
         self.fail_put = False
         self.fail_delete = False
 
-    def put(self, key, file):
+    def put(self, key, file, content_type=None):
         self.data[key] = file.read()
         if self.fail_put:
             raise TimeoutError("private storage internals must not escape")
@@ -75,7 +75,9 @@ def service(tmp_path):
     db.open()
     db.migrate()
     with db.pool.connection() as c:
-        c.execute("TRUNCATE sessions, jobs, workspaces, draft_usage")
+        c.execute(
+            "TRUNCATE sessions, jobs, workspaces, draft_usage, review_progress, review_ignores"
+        )
     db.close()
     db = Database(url)
     settings = Settings(

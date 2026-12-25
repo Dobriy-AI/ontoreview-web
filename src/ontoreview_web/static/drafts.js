@@ -2,7 +2,7 @@ import {node} from './build.js'
 
 const fields = new Set(['description','definition','domain','range'])
 
-export function draftControl(item, field, input, request) {
+export function draftControl(item, field, input, request, keep) {
   if (!request || item.kind !== 'U' || !fields.has(field.name) ||
       !['OR002','OR011','OR012','OR013'].includes(item.rule)) return null
 
@@ -72,6 +72,7 @@ export function draftControl(item, field, input, request) {
           action.disabled = cancel.disabled = false
           action.textContent = 'Use suggestion'
           action.onclick = () => {
+            keep(draft)
             input.value = draft.value
             input.dispatchEvent(new Event('input',{bubbles:true}))
             input.dispatchEvent(new Event('change',{bubbles:true}))

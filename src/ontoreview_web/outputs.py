@@ -48,7 +48,16 @@ def revised_copy(session, decisions, directory, web):
                     raise ValueError("Unknown choice")
         elif decision.values or decision.option >= len(suggestion.options):
             raise ValueError("Unexpected option")
-        session.accept(decision.id, option=decision.option, values=decision.values, via="review")
+        accepted = session.accept(
+            decision.id, option=decision.option, values=decision.values, via="review"
+        )
+        if origin := decision.attribution:
+            accepted.suggestion.made_by = {
+                "type": "llm",
+                "provider": "openai",
+                "model": origin.model,
+            }
+            accepted.edited = origin.edited
     target = directory / ("ontology-v1" + session.source.suffix.lower())
     result = session.write(out=target)
     files = [result.path, result.patch, result.record]

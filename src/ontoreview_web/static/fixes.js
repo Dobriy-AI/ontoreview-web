@@ -17,19 +17,33 @@ function inputFor(field) {
   return {input,label}
 }
 
-function editor(item, selected, sync, drafts) {
+function editor(item, entry, changed, drafts) {
   const box = node('div','','fix-editor')
   if (item.explanation) box.append(node('p',item.explanation,'or-hint'))
   if (!item.yaml) box.append(node('p','This change requires a Turtle copy of the LinkML schema.','tool-note'))
   const fields = {}
   for (const field of item.fields) {
     const {input,label} = inputFor(field)
+    if (Object.hasOwn(entry.values,field.name)) input.value = entry.values[field.name]
     fields[field.name] = input
     box.append(label)
-    const control = draftControl(item,field,input,drafts?.request)
+    const origin = node('div','','kept-draft')
+    function showDraft() {
+      const draft = entry.draft
+      if (draft?.field !== field.name) return
+      const edited = input.value !== draft.value
+      origin.replaceChildren(node('strong','OpenAI / ' + draft.model + (edited ? ' (edited)' : '')))
+      if (edited) origin.append(node('p','Original suggestion: ' + draft.value))
+    }
+    input.addEventListener('input',showDraft)
+    showDraft()
+    box.append(origin)
+    const control = draftControl(item,field,input,drafts?.request,({model,field,value,receipt}) => {
+      entry.draft = {model,field,value,receipt}
+    })
     if (control) box.append(control)
   }
-  let index = 0
+  let index = entry.option
   if (item.options.length) {
     const diff = node('div')
     const preview = () => {
@@ -40,9 +54,9 @@ function editor(item, selected, sync, drafts) {
       }
     }
     if (item.options.length > 1) {
-      const select = choice(item.options.map((o,i) => [i,o.label]),0)
+      const select = choice(item.options.map((o,i) => [i,o.label]),index)
       select.setAttribute('aria-label','Proposed change')
-      select.onchange = () => { index = select.selectedIndex; preview() }
+      select.oninput = () => { index = select.selectedIndex; preview() }
       box.append(select)
     }
     preview()
@@ -60,13 +74,19 @@ function editor(item, selected, sync, drafts) {
     }
     return {id:item.id,fingerprint:item.fingerprint,option:index,values}
   }
-  box.addEventListener('input', () => { selected.checked = true; sync() })
-  return {box,decision}
+  const capture = () => {
+    entry.values = Object.fromEntries(Object.entries(fields).map(([name,input]) => [name,input.value]))
+    entry.option = index
+  }
+  box.addEventListener('input', changed)
+  return {box,decision,capture}
 }
 
-export function fixReview(web, submit, feedback, drafts) {
+export function fixReview(web, submit, feedback, drafts, saved, progress) {
   const panel = fold('Review fixes (' + web.suggestion_count + ')',Boolean(web.missing?.length))
   panel.classList.add('fix-review')
+  panel.dataset.featurehubPrivate = ''
+  if (saved.last) panel.open = true
   panel.append(node('p','Select changes to save in a new copy. Your original file and report stay intact.','or-hint'))
   if (web.suggestion_count > web.suggestions.length) panel.append(node('p','Showing the first ' + web.suggestions.length + ' suggestions within the report size limit.','tool-note'))
   if (drafts && web.suggestions.some(item => item.kind === 'U' && ['OR002','OR011','OR012','OR013'].includes(item.rule))) {
@@ -85,7 +105,8 @@ export function fixReview(web, submit, feedback, drafts) {
   const clear = node('button','Clear selection','or-button')
   const filter = choice([['all','All suggestions'],['required','Required for docs'],['safe','Safe fixes'],['fields','Needs your input'],['manual','Manual review'],['selected','Selected']], 'all')
   filter.setAttribute('aria-label','Filter suggestions')
-  toolbar.append(filter,safe,clear)
+  const ignored = node('button','','or-button')
+  toolbar.append(filter,safe,clear,ignored)
   const list = node('div','','fix-list')
   const more = node('button','Show more suggestions','or-button')
   const go = node('button','','or-button primary')
@@ -93,7 +114,8 @@ export function fixReview(web, submit, feedback, drafts) {
   const status = node('span','','or-hint')
   status.setAttribute('aria-live','polite')
   actions.append(go,status)
-  panel.append(toolbar,list,more,actions)
+  panel.append(progress.bar,toolbar,list,more,actions)
+  const future = new Set(saved.future)
   const rows = web.suggestions.map(item => {
     const row = node('div','','fix-row')
     const tick = node('input')
@@ -108,31 +130,93 @@ export function fixReview(web, submit, feedback, drafts) {
     summary.append(label,node('small',[item.rule,item.subject].filter(Boolean).join('  ')))
     details.append(summary)
     row.append(tick,details)
+    const entry = saved.entries[item.id] || {
+      id:item.id,fingerprint:item.fingerprint,values:{},option:0,status:'editing'
+    }
+    if (!saved.entries[item.id] || entry.status === 'future') {
+      entry.status = future.has(item.id) ? 'future' : 'editing'
+    }
+    const hidden = () => ['future','ignored'].includes(entry.status)
+    const manual = tick.disabled
+    const buttons = node('div','','tool-actions decision-actions')
+    const accept = node('button','','or-button')
+    const once = node('button','Ignore','or-button')
+    const always = node('button','Ignore in future builds','or-button')
+    const restore = node('button','Restore','or-button')
+    const badge = node('span','','fix-badge decision-badge')
+    label.append(badge)
+    buttons.append(accept,once,always,restore)
+    details.append(buttons)
     let edit
     function open() {
       if (!edit) {
-        edit = editor(item,tick,sync,drafts)
-        details.append(edit.box)
+        edit = editor(item,entry,() => set('accepted'),drafts)
+        details.insertBefore(edit.box,buttons)
       }
+      edit.box.hidden = hidden()
       return edit
     }
-    details.ontoggle = () => { if (details.open) open() }
+    function display() {
+      tick.checked = entry.status === 'accepted'
+      tick.disabled = manual || hidden()
+      accept.textContent = tick.checked ? 'Undo' : 'Accept'
+      accept.hidden = tick.disabled
+      once.hidden = always.hidden = hidden()
+      restore.hidden = !hidden()
+      badge.textContent = {accepted:'Accepted',ignored:'Ignored once',future:'Ignored in future builds'}[entry.status] || ''
+      badge.hidden = !badge.textContent
+      if (edit) edit.box.hidden = hidden()
+    }
+    function set(value,bulk=false) {
+      if (value === 'accepted' && manual) return
+      entry.status = value
+      display()
+      if (tick.checked && (item.fields.length || edit)) open().capture()
+      progress.change(structuredClone(entry))
+      if (!bulk) sync()
+    }
+    details.ontoggle = () => { if (details.open && !hidden()) open() }
     tick.onchange = () => {
       if (tick.checked && !item.safe) details.open = true
-      sync()
+      set(tick.checked ? 'accepted' : 'editing')
     }
-    return {row,tick,details,item,open}
+    accept.onclick = () => set(tick.checked ? 'editing' : 'accepted')
+    once.onclick = () => { set('ignored'); redraw() }
+    always.onclick = () => { set('future'); redraw() }
+    restore.onclick = () => { set('editing'); reveal(item.id) }
+    display()
+    return {row,tick,details,item,open,hidden,set}
   })
   let limit = 20
+  let showIgnored = false
   function redraw() {
-    const subset = rows.filter(({item,tick}) => ({
+    const count = rows.filter(r => r.hidden()).length
+    if (!count) showIgnored = false
+    ignored.textContent = showIgnored ? 'Back to suggestions' : 'Show ignored (' + count + ')'
+    ignored.disabled = !count
+    ignored.setAttribute('aria-pressed',String(showIgnored))
+    filter.disabled = showIgnored
+    const subset = rows.filter(({item,tick,hidden}) => showIgnored ? hidden() : !hidden() && ({
       all:true,required:item.required,safe:item.safe,fields:item.fields.length,
       manual:tick.disabled,selected:tick.checked,
     })[filter.value])
     list.replaceChildren(...subset.slice(0,limit).map(r => r.row))
-    if (!subset.length) list.append(node('p','No suggestions match this filter.','or-hint'))
+    if (!subset.length) list.append(node('p',count ? 'No matching suggestions. Use Show ignored to restore a finding.' : 'No suggestions match this filter.','or-hint'))
     more.hidden = limit >= subset.length
   }
+  function reveal(id) {
+    const index = rows.findIndex(r => r.item.id === id)
+    if (index < 0) return
+    const row = rows[index]
+    showIgnored = row.hidden()
+    filter.value = 'all'
+    limit = Math.max(20,index + 1)
+    redraw()
+    row.details.open = true
+    if (!showIgnored) row.open()
+    requestAnimationFrame(() => row.row.scrollIntoView({block:'center'}))
+  }
+  ignored.onclick = () => { showIgnored = !showIgnored; limit = 20; redraw() }
   function sync() {
     const count = rows.filter(r => r.tick.checked).length
     status.textContent = count + ' selected'
@@ -144,26 +228,23 @@ export function fixReview(web, submit, feedback, drafts) {
   filter.onchange = () => { limit = 20; redraw() }
   more.onclick = () => { limit += 20; redraw() }
   safe.onclick = () => {
-    for (const r of rows) if (r.item.safe && !r.tick.disabled) r.tick.checked = true
+    for (const r of rows) if (r.item.safe && !r.tick.disabled && !r.tick.checked) r.set('accepted',true)
     redraw()
     sync()
   }
   clear.onclick = () => {
-    for (const r of rows) r.tick.checked = false
+    for (const r of rows) if (r.tick.checked) r.set('editing',true)
     redraw()
     sync()
   }
   go.onclick = async () => {
     const fixes = []
-    for (const [index,r] of rows.entries()) {
+    for (const r of rows) {
       if (!r.tick.checked) continue
       const edit = r.open()
       const decision = edit.decision()
       if (!decision) {
-        filter.value = 'all'
-        limit = Math.max(limit,index + 1)
-        redraw()
-        r.details.open = true
+        reveal(r.item.id)
         edit.decision()
         status.textContent = 'Complete the selected fields first.'
         return
@@ -175,10 +256,17 @@ export function fixReview(web, submit, feedback, drafts) {
       return
     }
     go.disabled = true
-    try { await submit({fixes}) }
-    catch (error) { feedback(error.message); sync() }
+    try {
+      if (!await progress.flush()) {
+        progress.bar.scrollIntoView({block:'center'})
+        sync()
+        return
+      }
+      await submit(progress.version())
+    } catch (error) { feedback(error.message); status.textContent = error.message; sync() }
   }
   redraw()
   sync()
+  if (saved.last) reveal(saved.last)
   return panel
 }

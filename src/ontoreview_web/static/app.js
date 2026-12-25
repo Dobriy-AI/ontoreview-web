@@ -17,6 +17,7 @@ let currentWorkspace = ''
 let maxBytes = 0
 let loadGeneration = 0
 let historyTimer
+let historyPages = 1
 let jobs = []
 let queuedNoticeId = null
 let serviceConfig = {}
@@ -38,9 +39,15 @@ try {
 const build = createBuild()
 const reviews = createReviews({build, root: element('review-view'), api, workspace: () => currentWorkspace,
   feedback, runAnalysis, recheck, config: () => serviceConfig})
-const workspacePicker = createWorkspacePicker(document.querySelector('.workspace-picker'), workspace => {
+let workspaces = []
+const workspacePicker = createWorkspacePicker(document.querySelector('.workspace-picker'), async workspace => {
+  if (!await reviews.flush()) {
+    workspacePicker.setOptions(workspaces,currentWorkspace)
+    return
+  }
   track('workspace-change', 'workspace')
   currentWorkspace = workspace.id
+  historyPages = 1
   jobs = []
   reviews.reset()
   element('jobs').replaceChildren()
@@ -84,7 +91,8 @@ async function api(path, options = {}) {
   if (!response.ok) {
     track('api-error', errorReason(response.status))
     const body = await response.json().catch(() => ({}))
-    throw new Error(typeof body.detail === 'string' ? body.detail : 'The request could not be completed')
+    const message = typeof body.detail === 'string' ? body.detail : 'The request could not be completed'
+    throw Object.assign(new Error(message),{status:response.status})
   }
   return response.status === 204 ? null : response.json()
 }
@@ -100,8 +108,18 @@ async function loadHistory() {
   const generation = ++loadGeneration
   const workspace = currentWorkspace
   try {
-    const data = await api(`/api/workspaces/${workspace}/jobs`)
+    const path = `/api/workspaces/${workspace}/jobs`
+    const data = await api(path)
     if (generation !== loadGeneration) return
+    let hasMore = data.jobs.length === 50
+    for (let page = 1; page < historyPages && hasMore; page++) {
+      const cursor = encodeURIComponent(data.jobs.at(-1).created_at)
+      const older = await api(path + '?before=' + cursor)
+      if (generation !== loadGeneration) return
+      data.jobs.push(...older.jobs)
+      hasMore = older.jobs.length === 50
+    }
+    element('older-runs').hidden = !hasMore
     const changed = JSON.stringify(jobs) !== JSON.stringify(data.jobs)
     jobs = data.jobs
     // Only retire the notice for this submission. Later errors and other feedback stay visible.
@@ -135,7 +153,7 @@ async function loadHistory() {
       const actions = cell(row, '')
       const reviewLink = document.createElement('a')
       reviewLink.href = `#${job.profile === 'rules' ? 'issues' : job.profile}/${job.id}`
-      reviewLink.textContent = job.state === 'completed' ? 'Open report' : 'View run'
+      reviewLink.textContent = job.review_in_progress ? 'Resume review' : job.state === 'completed' ? 'Open report' : 'View run'
       actions.append(reviewLink)
       if (!['running', 'uploading'].includes(job.state)) {
         const button = document.createElement('button')
@@ -162,8 +180,11 @@ async function loadHistory() {
   } catch (error) { if (generation === loadGeneration) feedback(error.message) }
 }
 element('refresh').onclick = loadHistory
+element('older-runs').onclick = () => { historyPages++; loadHistory() }
 element('signout').onclick = async () => {
   if (isGuest && !confirm('End this guest session? You will lose access to its progress and results. Download your results or sign in to keep them first.')) return
+  if (!await reviews.flush() && !confirm('Sign out and discard unsaved changes in this tab?')) return
+  reviews.reset()
   const response = await fetch('/auth/logout', {method: 'POST'})
   if (response.ok) location.assign('/')
   else feedback('Your session could not be ended. Please try again.')
@@ -259,13 +280,23 @@ async function start() {
   }), maxBytes)
   build.busy(false)
   if (!isGuest) element('empty').textContent = 'Your assessments will appear here.'
-  workspacePicker.setOptions(data.workspaces)
+  workspaces = data.workspaces
+  workspacePicker.setOptions(workspaces)
   currentWorkspace = data.workspaces[0]?.id ?? ''
   if (!isGuest && !data.organisations_configured) element('organisation-status').textContent = 'Shared organisations are being connected.'
   renderReview()
   await loadHistory()
 }
-function showView() {
+let lastRoute = location.hash
+async function showView() {
+  const next = location.hash
+  if (reviews.dirty() && !await reviews.flush()) {
+    history.replaceState(null,'',lastRoute || '#issues')
+    document.querySelector('.review-progress')?.scrollIntoView({block:'center'})
+    return
+  }
+  if (next !== location.hash) return
+  lastRoute = next
   const page = route()[0]
   const view = page === 'history' || views[page] ? page : 'build'
   element('build-view').hidden = view !== 'build'
@@ -282,6 +313,7 @@ function showView() {
     else link.removeAttribute('aria-current')
   }
   renderReview()
+  if (view === 'history') loadHistory()
   closeMenu()
 }
 function closeMenu() {
@@ -314,6 +346,13 @@ document.addEventListener('keydown', event => {
 document.addEventListener('click', event => {
   if (document.querySelector('.service-shell').classList.contains('menu-open') &&
       !element('navigation').contains(event.target) && !element('menu-toggle').contains(event.target)) closeMenu()
+})
+document.addEventListener('click',async event => {
+  const link = event.target.closest('a[href]')
+  if (!link || link.target || link.hasAttribute('download') || !reviews.dirty() ||
+      link.getAttribute('href').startsWith('#') || event.defaultPrevented || event.metaKey || event.ctrlKey) return
+  event.preventDefault()
+  if (await reviews.flush()) location.assign(link.href)
 })
 window.addEventListener('hashchange', showView)
 for (const link of element('navigation').querySelectorAll('a[href^="#"]')) link.addEventListener('click', closeMenu)
