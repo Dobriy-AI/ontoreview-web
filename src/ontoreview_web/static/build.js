@@ -1,3 +1,5 @@
+import {createSourcePicker} from './source-picker.js'
+
 // Hosted bindings for OntoReview's Build and Settings screens.
 const el = id => document.getElementById(id)
 const storageKey = 'ontoreview.build.v1'
@@ -134,9 +136,9 @@ function controls(root, config, catalog, forBuild) {
 export function createBuild() {
   let catalog = {}, defaults = {}, config = {}, refresh
   const saved = el('saved-input')
-  const file = el('ontology')
+  const picker = createSourcePicker()
   const setSource = useSaved => {
-    el('file-source').hidden = file.disabled = useSaved
+    picker.setActive(!useSaved)
     el('saved-source').hidden = saved.disabled = !useSaved
     el('source-new').setAttribute('aria-pressed', String(!useSaved))
     el('source-saved').setAttribute('aria-pressed', String(useSaved))
@@ -202,9 +204,9 @@ export function createBuild() {
   }
   return {
     settings,
-    init(data) {
+    init(data, maxBytes) {
       catalog = data.rules || {}
-      if (data.formats) file.accept = Object.keys(data.formats).join(',')
+      picker.configure(data.formats, maxBytes)
       for (const input of el('outputs').querySelectorAll('input')) {
         const name = data.outputs?.[input.value]
         if (name) {
@@ -217,7 +219,8 @@ export function createBuild() {
     },
     options: () => structuredClone(config),
     savedId: () => saved.disabled ? '' : saved.value,
-    reset() { file.value = ''; saved.value = ''; setSource(false) },
+    selectedFile: picker.selectedFile,
+    reset() { picker.reset(); saved.value = ''; setSource(false) },
     busy(active) { el('upload-button').disabled = el('assessment-controls').disabled = active },
     history(jobs) {
       const current = saved.value

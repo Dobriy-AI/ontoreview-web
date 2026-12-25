@@ -51,7 +51,8 @@ fieldset { display: grid; gap: 16px; }
 .or-opt .or-tag { margin-left: auto; }
 .or-opt p { margin: 4px 0 0; }
 input[type=file] { width: 100%; font-size: 13px; border: 1.5px dashed var(--or-input); border-radius: 10px; padding: 14px 12px; background: var(--or-card); color: var(--or-ink-2); }
-input::file-selector-button { border: 1px solid var(--or-primary); border-radius: 3px; background: transparent; color: var(--or-primary); padding: 6px 12px; margin-right: 10px; cursor: pointer; }
+input::file-selector-button { font: inherit; font-weight: 600; border: 1px solid #cad4fc; border-radius: 7px; background: var(--or-primary-soft); color: var(--or-primary); padding: 8px 12px; margin-right: 12px; cursor: pointer; }
+input[type=file]:enabled:hover::file-selector-button { border-color: var(--or-primary); }
 .empty-result { text-align: center; padding: 40px 24px; }
 .empty-result .or-h2 { justify-content: center; }
 #feedback:empty { display: none; }
@@ -71,11 +72,74 @@ td a { display: block; margin-bottom: 6px; }
 .review-field { display: grid; gap: 8px; font-size: 13px; min-width: 0; max-width: 100%; margin-bottom: 12px; }
 .review-field input { width: 100%; min-height: 40px; border: 1px solid var(--or-input); border-radius: 8px; padding: 9px 12px; background: var(--or-card); color: var(--or-ink); }
 .review-picker { position: relative; min-width: 0; }
-.review-picker > button { width: 100%; min-height: 40px; display: flex; justify-content: space-between; gap: 12px; border-color: var(--or-input); border-radius: 8px; color: var(--or-ink); background: var(--or-card); text-align: left; }
+/* Native form fields and the review listboxes use the same trigger.
+   Keep the OS picker on touch devices and native high-contrast controls. */
+.service-shell {
+  --picker-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m3.5 6 4.5 4.5L12.5 6' stroke='%232f4fd8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+select, .review-picker > button {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 42px;
+  padding: 9px 40px 9px 12px;
+  border: 1px solid var(--or-input);
+  border-radius: 8px;
+  background: var(--or-card) var(--picker-chevron) no-repeat right 12px center / 16px 16px;
+  color: var(--or-ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.review-picker > button { width: 100%; justify-content: flex-start; }
+select:enabled:hover, .review-picker > button:enabled:hover { border-color: #93a6ea; }
+select:focus, .review-picker > button:is(:focus-visible,[aria-expanded=true]) {
+  outline: 2px solid transparent;
+  border-color: var(--or-primary);
+  box-shadow: 0 0 0 3px #2f4fd81f;
+}
+select:disabled { background-color: var(--or-bg); color: var(--or-muted); cursor: not-allowed; }
+select:user-invalid { border-color: var(--or-err); }
+select option { color: var(--or-ink); background: var(--or-card); }
+@media (max-width: 900px), (pointer: coarse) {
+  select, .review-picker > button, #workspace { min-height: 44px; font-size: 16px; }
+}
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  @supports (appearance: base-select) {
+    select, select::picker(select) { appearance: base-select; }
+    select { align-items: center; }
+    select::picker-icon { display: none; }
+    select::picker(select) {
+      max-height: min(320px, 50vh);
+      margin-block: 5px;
+      padding: 4px;
+      border: 1px solid var(--or-input);
+      border-radius: 10px;
+      background: var(--or-card);
+      box-shadow: 0 8px 20px #10182822;
+      overscroll-behavior: contain;
+    }
+    select option { padding: 9px 10px; min-height: 38px; border-radius: 6px; font-size: 14px; font-weight: 400; white-space: normal; overflow-wrap: anywhere; }
+    select option:hover, select option:focus { background: var(--or-bg); }
+    select option:checked { color: var(--or-primary); background: var(--or-primary-soft); font-weight: 600; }
+    select option::checkmark { order: 1; margin-inline-start: auto; }
+  }
+}
+@media (forced-colors: active) {
+  select { -webkit-appearance: auto; appearance: auto; padding-right: 8px; }
+  select, .review-picker > button { background-image: none; }
+  .review-picker > button::after { content: '▾'; margin-inline-start: auto; }
+  select:focus, .review-picker > button:focus-visible { outline-color: Highlight; }
+}
 .review-picker [data-picker-value] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .review-picker [role=listbox] { position: absolute; top: calc(100% + 5px); width: 100%; max-height: 260px; overflow-y: auto; z-index: 6; padding: 4px; border: 1px solid var(--or-input); border-radius: 8px; background: var(--or-card); box-shadow: 0 8px 20px #10182822; }
-.review-picker [role=option] { display: block; width: 100%; padding: 10px; border: 0; border-radius: 5px; background: transparent; color: var(--or-ink); text-align: left; font-size: 13px; cursor: pointer; overflow-wrap: anywhere; }
-.review-picker [role=option]:hover, .review-picker [role=option]:focus, .review-picker [aria-selected=true] { background: var(--or-bg); }
+.review-picker [role=option] { display: block; width: 100%; padding: 10px; border: 0; border-radius: 5px; background: transparent; color: var(--or-ink); text-align: left; font-size: 14px; cursor: pointer; overflow-wrap: anywhere; }
+.review-picker [role=option]:hover, .review-picker [role=option]:focus { background: var(--or-bg); }
+.review-picker [aria-selected=true] { color: var(--or-primary); background: var(--or-primary-soft); font-weight: 600; }
 .review-picker [aria-selected=true]::after { content: ' ✓'; }
 .review-stats { display: flex; flex-wrap: wrap; gap: 20px 44px; margin: 12px 0 24px; }
 .review-stats dt { color: var(--or-muted); font-size: 13px; text-transform: capitalize; }

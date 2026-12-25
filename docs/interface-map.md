@@ -6,7 +6,7 @@ The web service reads the upstream navigation, CSS and output labels from the pi
 
 | Original action | Where to find it online | Implementation and limits |
 | --- | --- | --- |
-| Choose source | Build → Upload file or Use saved input | Turtle, RDF/XML including OWL ontologies serialized as RDF/XML, N-Triples, N3, JSON-LD with inline contexts and self-contained LinkML YAML. Up to 10 MiB. OWL files encoded in Turtle need the .ttl extension. |
+| Choose source | Build → Upload file or Use saved input | Turtle, RDF/XML including OWL ontologies serialized as RDF/XML, N-Triples, N3, JSON-LD with inline contexts and self-contained LinkML YAML. Select any file and confirm the format, including Turtle saved as .owl. ZIP archives up to 50 MiB and 2,000 entries open locally. Choose one supported file to upload, up to 10 MiB uncompressed. |
 | Quality check only | Build → Quality check only | Built-in rules, ROBOT, HermiT or ELK, offline IRI checks and local OntoCheck metrics. Open a report to see scope and coverage. |
 | Select rules | Build → Settings → Built-in rules | Change severity or turn a check off. Display filters on Quality issues are independent. |
 | Review and repair | Quality issues → Review fixes | Upstream FixSession suggestions, required fields, options, triple previews, safe selection and manual review. Save a separate copy with a patch and a change record. Review up to 1,000 suggestions and apply up to 250 decisions per copy within 64 KiB. |
@@ -31,6 +31,8 @@ The web service reads the upstream navigation, CSS and output labels from the pi
 
 ## Validation and release
 
-Run the service and engine suite as described in the [README](../README.md). The [browser workflow](../scripts/toolkit.browser.test.mjs) expects a disposable local service on 127.0.0.1 port 4203 with guest access, working storage, its own database and a job runner. It creates temporary workspaces and exercises real downloads. The analytics suite uses separate intercepted responses.
+Run the service and engine suite as described in the [README](../README.md). The [browser workflow](../scripts/toolkit.browser.test.mjs) expects a disposable local service on 127.0.0.1 port 4203 with guest access, working storage, its own database and a job runner. It creates temporary workspaces and exercises real downloads. The [source picker](../scripts/source-picker.browser.test.mjs) and analytics tests use intercepted responses with the loopback server in `scripts/analytics-preview.py`.
+
+The ZIP reader in `static/vendor/zip-reader.js` loads on the first ZIP selection. To rebuild it, use a temporary npm project with `@zip.js/zip.js@2.28.2` and `esbuild@0.25.12`. Re-export `ZipReader` and `BlobReader` from `./node_modules/@zip.js/zip.js/lib/zip-core-native.js` in `reader.js`, then run `esbuild reader.js --bundle --minify --format=esm`. Retain the package version and BSD license at the top of the bundle.
 
 Apply migration 003 before enabling these controls. Upgrade the worker image and dispatcher before the web API. Drain any older processes that cannot carry build settings. Roll back the API first and let configured jobs finish before reverting workers. The additive column can stay in place.

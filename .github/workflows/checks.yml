@@ -72,7 +72,7 @@ jobs:
           uv sync --locked --python 3.12
           npm install --prefix "$RUNNER_TEMP/analytics-browser" playwright@1.55.1
           "$RUNNER_TEMP/analytics-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
-      - name: Check consent, event redaction and product outcomes
+      - name: Check source selection, consent, event redaction and product outcomes
         env:
           PYTHONPATH: src
         run: |
@@ -84,6 +84,7 @@ jobs:
             sleep 1
           done
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/analytics-browser/node_modules/playwright" node scripts/analytics.browser.test.mjs
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/analytics-browser/node_modules/playwright" node scripts/source-picker.browser.test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -99,7 +99,7 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
     const text = node('span')
     text.dataset.pickerValue = ''
     text.id = id + '-value'
-    trigger.append(text, node('span', '⌄', 'picker-chevron'))
+    trigger.append(text)
     const list = node('div')
     list.id = id + '-options'
     list.role = 'listbox'
@@ -495,7 +495,7 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
       panel.append(document.getElementById('app-about-links').content.cloneNode(true))
     } else {
       for (const [title, text] of [
-        ['Build', 'Upload RDF or a self-contained LinkML schema, or select a saved input. Choose a quality report, website, single HTML file, Markdown or MyST project. Imports are not fetched.'],
+        ['Build', 'Choose an RDF file, a self-contained LinkML schema or a ZIP. If your file is greyed out, choose All files before opening the picker. ZIP files up to 50 MiB with up to 2,000 entries open in your browser. Only the file you select is uploaded. You can also reuse a saved input. Choose a quality report, website, single HTML file, Markdown or MyST project. Imports are not fetched.'],
         ['Quality issues', 'Choose a saved run, filter by severity or search a term IRI. Expand an issue to read the findings and affected terms. Check coverage shows exactly which evaluators ran.'],
         ['Review fixes', 'Select safe changes, fill in missing values or inspect the proposed additions and removals. Download the revised ontology, patch and record. The original stays in your workspace.'],
         ['Documentation', 'Select Build from this input on a saved report to reuse its source and settings. Documentation needs a title, description, license and creators by default. Change this in Documentation settings.'],

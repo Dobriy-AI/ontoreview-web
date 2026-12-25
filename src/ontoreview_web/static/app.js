@@ -179,7 +179,14 @@ element('upload-form').onsubmit = async event => {
     finally { build.busy(false) }
     return
   }
-  await upload(element('ontology').files[0], options)
+  const workspace = currentWorkspace
+  build.busy(true)
+  try {
+    const file = await build.selectedFile()
+    if (workspace === currentWorkspace && file) await upload(file, options)
+  } catch (error) {
+    if (workspace === currentWorkspace) feedback(error.message)
+  } finally { build.busy(false) }
 }
 async function recheck(job, web) {
   const workspace = currentWorkspace
@@ -216,7 +223,7 @@ async function start() {
   serviceConfig = config
   element('environment').textContent = config.environment
   maxBytes = config.max_upload_bytes
-  element('upload-limit').textContent = `Maximum file size: ${Math.round(maxBytes / 1024 / 1024)} MiB`
+  element('upload-limit').textContent = `Up to ${Math.round(maxBytes / 1024 / 1024)} MiB per ontology. ZIP files open in your browser.`
   if (!config.login_configured) {
     for (const link of document.querySelectorAll('a[href="/auth"]')) {
       link.removeAttribute('href')
@@ -248,7 +255,7 @@ async function start() {
   build.init(await api('/api/build-options').catch(() => {
     feedback('Rule settings are unavailable. Reload the page to try again.')
     return {}
-  }))
+  }), maxBytes)
   build.busy(false)
   if (!isGuest) element('empty').textContent = 'Your assessments will appear here.'
   workspacePicker.setOptions(data.workspaces)

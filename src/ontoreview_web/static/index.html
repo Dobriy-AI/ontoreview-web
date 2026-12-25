@@ -99,10 +99,22 @@
                   <button type="button" aria-pressed="false" id="source-saved">Use saved input</button>
                 </div>
                 <div id="file-source">
-                  <label class="review-field" for="ontology">Ontology or schema
-                    <input id="ontology" name="ontology" type="file" accept=".ttl,.rdf,.owl,.xml,.nt,.n3,.jsonld,.yaml,.yml" required>
+                  <div class="picker-heading">
+                    <label class="or-label" for="ontology">Ontology, schema or ZIP</label>
+                    <select id="file-filter" aria-label="Files shown in the file picker">
+                      <option value="all" selected>All files</option>
+                      <option value="supported">Supported files</option>
+                    </select>
+                  </div>
+                  <input id="ontology" name="ontology" type="file" aria-describedby="source-help upload-limit source-status" required>
+                  <label class="review-field source-choice" id="archive-field" hidden>File inside ZIP
+                    <select id="archive-file" required disabled></select>
                   </label>
-                  <p class="or-hint">Turtle, RDF/XML, N-Triples, N3, JSON-LD with inline contexts or self-contained LinkML YAML.</p>
+                  <label class="review-field source-choice" id="format-field" hidden>File format
+                    <select id="source-format" required disabled></select>
+                  </label>
+                  <p class="or-hint" id="source-status" role="status"></p>
+                  <p class="or-hint" id="source-help">Turtle (.ttl), RDF/XML, N-Triples, N3, JSON-LD with inline contexts or self-contained LinkML YAML.</p>
                   <p class="or-hint" id="upload-limit"></p>
                 </div>
                 <div id="saved-source" hidden>
