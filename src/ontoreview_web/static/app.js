@@ -17,6 +17,7 @@ let maxBytes = 0
 let loadGeneration = 0
 let historyTimer
 let jobs = []
+let queuedNoticeId = null
 let serviceConfig = {}
 let isGuest = false
 let workspaceReady = false
@@ -58,12 +59,15 @@ async function runAnalysis(body) {
   })
   track('assessment-queued', body.profile)
   rememberRun(job)
-  feedback('Analysis queued. The result will appear here when it is ready.')
+  feedback('Analysis queued. The result will appear here when it is ready.', job.id)
   location.hash = `${body.profile === 'rules' ? 'issues' : body.profile}/${job.id}`
   await loadHistory()
 }
 
-function feedback(message) { element('feedback').textContent = message }
+function feedback(message, queuedJobId = null) {
+  queuedNoticeId = queuedJobId
+  element('feedback').textContent = message
+}
 async function api(path, options = {}) {
   let response
   try { response = await fetch(path, options) } catch (error) { track('api-error', 'network'); throw error }
@@ -95,6 +99,10 @@ async function loadHistory() {
     if (generation !== loadGeneration) return
     const changed = JSON.stringify(jobs) !== JSON.stringify(data.jobs)
     jobs = data.jobs
+    // Only retire the notice for this submission. Later errors and other feedback stay visible.
+    if (queuedNoticeId && !jobs.some(job => job.id === queuedNoticeId && job.state === 'queued')) {
+      feedback('')
+    }
     for (const job of jobs) {
       const measured = measuredRuns.get(job.id)
       if (measured && ['completed', 'failed'].includes(job.state)) {
@@ -180,7 +188,7 @@ element('upload-form').onsubmit = async event => {
     })
     track('assessment-queued', 'rules')
     rememberRun(job)
-    feedback('Ontology stored. Assessment queued.')
+    feedback('Ontology stored. Assessment queued.', job.id)
     element('upload-form').reset()
     location.hash = `issues/${job.id}`
     await loadHistory()
