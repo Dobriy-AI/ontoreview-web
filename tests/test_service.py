@@ -495,11 +495,20 @@ def test_rerun_uses_saved_bytes_and_bundled_terms_are_searchable(service):
     assert objects.data[job["source_key"]] == DATA
     result = client.get("/api/terms?q=Person")
     assert result.status_code == 200
-    assert result.json()["total"] > 0
+    page = result.json()
+    assert page["total"] > page["limit"] == len(page["terms"])
+    second = client.get("/api/terms", params={"q": "Person", "offset": page["limit"]}).json()
+    assert second["total"] == page["total"]
+    assert second["terms"] and second["terms"] != page["terms"]
     assert all(
-        "person" in (row["iri"] + " ".join(row["labels"])).lower() for row in result.json()["terms"]
+        "person" in (row["iri"] + " ".join(row["labels"])).lower()
+        for row in page["terms"] + second["terms"]
     )
-    assert client.get("/api/terms?q=%25").json()["total"] == 0
+    # Percent-encoded IRIs occur in the expanded snapshot. A literal percent
+    # must only match those rows, never act as a SQL wildcard.
+    percent = client.get("/api/terms?q=%25").json()
+    assert 0 < percent["total"] < client.get("/api/terms").json()["total"]
+    assert all("%" in row["iri"] + " ".join(row["labels"]) for row in percent["terms"])
 
 
 def test_result_membership_revocation_and_storage_errors_do_not_leak(service):

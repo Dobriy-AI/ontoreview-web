@@ -11,9 +11,15 @@ from ontoreview_web.engine import assess
 FIXTURE = Path(__file__).parent / "fixtures" / "example.ttl"
 
 
-def test_upstream_result_contract_and_findings():
+def test_upstream_result_contract_and_findings(tmp_path, monkeypatch):
+    shared_cache = tmp_path / "shared.sqlite3"
+    monkeypatch.setenv("ONTOREVIEW_IRI_DB", str(shared_cache))
     original = FIXTURE.read_bytes()
     result = assess(FIXTURE)
+    assert not shared_cache.exists()
+    evaluation = result["settings"]["evaluation"]
+    assert evaluation["reuse_online"] is False
+    assert evaluation["reuse_wikidata"] is False
     assert result["schema"] == "ontoreview.evaluation/1"
     assert result["source"]["sha256"] == sha256(original).hexdigest()
     assert result["source"]["location"] == "example.ttl"
@@ -35,7 +41,9 @@ def test_upstream_result_contract_and_findings():
     assert not result["summary"]["failed"]
     assert result["issues"]
     assert result["report"]["findings"]
-    assert any(finding["rule"] == "OB010" for finding in result["report"]["findings"])
+    findings = result["report"]["findings"]
+    assert any(f["rule"] == "OR010" for f in findings)
+    assert any(f["rule"] == "OR029" and "foaf:Document" in f["message"] for f in findings)
     assert result["summary"]["raw_findings"] > 0
     assert {term["iri"] for term in result["web"]["terms"]} == {
         "https://example.org/ontology/Document",

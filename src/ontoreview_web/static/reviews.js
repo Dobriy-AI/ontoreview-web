@@ -153,7 +153,13 @@ export function createReviews({root, api, workspace, feedback, runAnalysis, conf
       try { await runAnalysis({profile: 'rules', source_job_id: job.id}) }
       catch (error) { feedback(error.message); event.target.disabled = false }
     }))
-    heading.append(paragraph('This report records the checks run at assessment time. Run current checks to save a new assessment.'))
+    const savedVersion = document.tool?.version
+    const currentVersion = config().engine_version
+    const versionNote = savedVersion ? `Assessed with OntoReview ${savedVersion}.` : 'This report shows the original assessment.'
+    const rerunNote = currentVersion && savedVersion !== currentVersion
+      ? `Run current checks to save a separate assessment with OntoReview ${currentVersion}.`
+      : 'Run current checks to save a separate assessment.'
+    heading.append(paragraph(`${versionNote} ${rerunNote}`))
     const coverage = node('details', '', 'check-coverage')
     coverage.append(node('summary', 'Check coverage'))
     const status = {ran: 'Completed', off: 'Not run', error: 'Failed', skipped: 'Skipped'}
