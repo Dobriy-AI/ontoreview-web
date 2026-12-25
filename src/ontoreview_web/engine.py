@@ -241,6 +241,13 @@ def _assess(source, options, project=None):
                     )
                 report.external.append(item)
 
+        from .external_inputs import prepare
+
+        try:
+            web["external_inputs"] = prepare(loaded.graph, ontology.namespace)
+        except Exception:
+            # Optional previews must never prevent an offline assessment.
+            pass
         review_outputs(session, options, web, project)
         config.evaluation.iri_db = None
     reasoner = "ELK" if preferences.reasoner == "elk" else "HermiT"
@@ -259,11 +266,11 @@ def _assess(source, options, project=None):
     result["source"]["location"] = source.name
     details = {
         "rules": f"{len(report.rules_run)} built-in rules.",
-        "iri": "IRI syntax, ontology headers and bundled vocabulary lookups. Online resolution is disabled.",
-        "ontocheck": "Local labeling, structural and naming metrics. Endpoint checks and class search are not configured.",
+        "iri": "IRI syntax, ontology headers and bundled vocabulary lookups. Live resolution is separate.",
+        "ontocheck": "Local labeling, structural and naming metrics. Online checks are separate.",
         "robot": "ROBOT 1.9.11 standard report. Uploaded axioms only, 90-second limit.",
         "reasoner": f"{reasoner} via ROBOT 1.9.11. Uploaded axioms only, 90-second limit.",
-        "oops": "External ontology submission is not enabled.",
+        "oops": "Excluded from offline assessment. External checks require separate consent.",
         "cdi": "Full CDI needs a generality model. Reference alignment is available in Interoperability.",
         "si": "Scientific interoperability needs domain models and reference data that are not configured.",
     }

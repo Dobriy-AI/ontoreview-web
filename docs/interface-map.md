@@ -22,6 +22,7 @@ The web service reads the upstream navigation, CSS and output labels from the pi
 | Control documentation | Build → Documentation, Appearance and graph, Document sections | Language, metadata gate, sections, term index, font, colour, layout and VOWL or UML graph options. Documentation contains built-in checks. Download quality.html for the additional selected checks on the input. |
 | Compare versions | Build → Compare versions or Compare | Choose two completed inputs. Download the upstream HTML and Markdown changelog or the JSON result. |
 | Interoperability check only | Build → Interoperability check or Interoperability | Compare one input with one local reference. Choose classes only, minimum strength, lexical confidence, subsumption weight, hierarchy discount and depth up to six. The result reports alignment and its evidence. |
+| Optional network checks | Quality issues → External checks | Signed-in reviewers preview and approve OOPS!, live HTTPS ontology IRIs, OLS class and property searches, SPARQL queries or RDF dump availability individually. The last 20 outcomes are private to the reviewer. |
 | Term database | Term database | Search bundled vocabularies and terms extracted from a completed input. The shared vocabulary snapshot is read-only. |
 | Run history | Run history → Open report | Return to a result, download files or rebuild using its settings. Rerun a pre-upgrade input to obtain new capabilities. |
 | Defaults | Settings → Save defaults | Saved in this browser. Per-run overrides stay with the result. No file contents or decisions go into browser preferences. |
@@ -30,7 +31,7 @@ The web service reads the upstream navigation, CSS and output labels from the pi
 
 - Custom themes, automatic configuration discovery, remote imports, LinkML project imports and competency question files with external data remain local workflows.
 - Local AI models, custom provider configuration, and unattended drafting remain local features. Hosted drafts use the pinned prompts with the context available in the saved assessment.
-- Live repository lookups, endpoint checks and OOPS! would send information outside the worker. The worker has no network access.
+- BioPortal, repository release metadata, non-HTTPS destinations, automatic redirects and arbitrary remote imports remain outside the hosted checks.
 - Full CDI generality and scientific interoperability need the original models and domain references. Alignment alone cannot supply those scores.
 - Editing the term database, plugins and local publishing tools remain outside this release.
 

@@ -64,7 +64,7 @@ function controls(root, config, catalog, forBuild) {
   toggle(switches,'robot','ROBOT report')
   toggle(switches,'iri_checks','IRI checks')
   toggle(switches,'ontocheck','OntoCheck')
-  checks.append(switches,node('p','Project imports stay local. External checks use the root file. Online lookups are off.','or-hint'))
+  checks.append(switches,node('p','This assessment runs offline. You can preview and approve external checks separately in the report.','or-hint'))
   rules.append(node('p','Override severity or turn off individual rules for this assessment.','or-hint'))
   for (const [id,rule] of Object.entries(catalog)) {
     const row = node('label','','rule-row')

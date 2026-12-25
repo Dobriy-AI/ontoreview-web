@@ -14,7 +14,7 @@ from uuid import UUID
 from fastapi import HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import batches, drafts, progress
+from . import batches, drafts, external, progress
 from .contracts import MAX_RESULT, SCHEMAS, bundle_inputs
 from .database import QueueFull, ReviewConflict, engine_revision
 from .options import Alignment, JobOptions
@@ -110,6 +110,7 @@ def register_reviews(app, db, objects, settings, workspace_access, current_user,
             db, workspace_id, job_id, user["subject"], load_result(workspace_id, job_id)
         )
 
+    external.register(app, db, settings, workspace_access, load_result)
     batches.register(app, db, settings, workspace_access, load_result)
 
     review_path = "/api/workspaces/{workspace_id}/jobs/{job_id}/review"
@@ -127,6 +128,7 @@ def register_reviews(app, db, objects, settings, workspace_access, current_user,
     @app.get("/api/workspaces/{workspace_id}/jobs/{job_id}/result")
     def result(request: Request, workspace_id: UUID, job_id: UUID):
         document = read_result(request, workspace_id, job_id)
+        document.get("web", {}).pop("external_inputs", None)
         for item in document.get("web", {}).get("artifacts", []):
             item.pop("data", None)
         return document

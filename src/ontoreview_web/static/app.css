@@ -187,3 +187,18 @@ summary { cursor: pointer; }
 .guest-notice p { color: #3b451b; margin: 5px 0 0; font-size: 13px; line-height: 1.5; max-width: 720px; }
 .guest-notice .or-button { flex: none; min-height: 44px; border-radius: 6px; }
 @media (max-width: 700px) { .guest-notice { align-items: flex-start; flex-direction: column; gap: 12px; padding: 16px; } }
+
+.external-checks { overflow-wrap: anywhere; }
+.external-checks h3 { font-size: 15px; margin: 0 0 8px; }
+.external-checks .or-hint { margin: 6px 0 12px; }
+.external-checks .or-hint:empty { display: none; }
+.external-row, .external-result { background: var(--or-card); border: 1px solid var(--or-input); border-radius: 12px; padding: 16px; margin: 12px 0; min-width: 0; }
+.external-preview:not(:empty) { margin-top: 12px; }
+.external-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; font-size: 13px; padding: 14px; background: #f3f6fc; color: #17213d; border-radius: 8px; }
+.external-preview label { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; margin-bottom: 14px; cursor: pointer; }
+.external-preview input { width: 18px; height: 18px; flex-shrink: 0; margin: 2px 0; accent-color: #304cda; }
+.external-preview button { margin: 0 8px 6px 0; }
+.external-state { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 16px; background: #edf1ff; color: #2647ba; margin-inline-start: 10px; }
+.external-state.completed { background: #d3fae7; color: #07593e; }
+.external-state.failed { background: #ffe9e8; color: #a12125; }
+.external-result td { white-space: pre-wrap; }

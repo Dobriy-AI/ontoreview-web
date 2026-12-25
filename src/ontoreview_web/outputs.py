@@ -270,6 +270,10 @@ def fit_result(result):
     size = len(json.dumps(result))
     if size <= MAX_RESULT:
         return
+    if web.pop("external_inputs", None):
+        size = len(json.dumps(result))
+        if size <= MAX_RESULT:
+            return
     if web.pop("refinements", None):
         size = len(json.dumps(result))
         if size <= MAX_RESULT:

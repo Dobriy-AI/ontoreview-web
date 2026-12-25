@@ -1,3 +1,4 @@
+import {externalChecks} from './external.js'
 import {reviewProgress} from './progress.js'
 import {fixReview} from './fixes.js'
 import {fold,outputName} from './build.js'
@@ -112,6 +113,10 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
     const instance = createWorkspacePicker(control, option => change(option.id))
     instance.setOptions(options, value)
     pickers.push(instance)
+    wrapper.disposePicker = () => {
+      instance.destroy()
+      pickers = pickers.filter(current => current !== instance)
+    }
     return wrapper
   }
   function runOptions(jobs) {
@@ -286,7 +291,10 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
       }
       coverage.append(detail)
     }
-    heading.append(coverage)
+    heading.append(coverage, externalChecks({
+      node, button, paragraph, table, picker, api, guest: config().isGuest,
+      path: '/api/workspaces/' + workspace() + '/jobs/' + job.id + '/external',
+    }))
     root.append(heading)
     if ((web.suggestions?.length || web.refinements?.length) && !web.revision) {
       const panel = card()
@@ -551,7 +559,7 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
         ['Comparison', 'IRI matching and statement changes'], ['Interoperability', 'Local reference alignment'],
         ['AI drafts', !config().draft_daily_limit ? 'Unavailable' : config().isGuest ? 'Sign in for optional drafts' :
           'OpenAI, up to ' + config().draft_daily_limit + ' requests per day. Only after you confirm the preview.'],
-        ['Live lookups, OOPS!, full CDI and SI', 'Unavailable'], ['Upload limit', `${Math.round(config().max_upload_bytes / 1024 / 1024)} MiB per file`],
+        ['External checks', 'Preview and approve each request in Quality issues'], ['Full CDI and SI', 'Unavailable'], ['Upload limit', `${Math.round(config().max_upload_bytes / 1024 / 1024)} MiB per file`],
         ['Saved results', 'Retained until deleted from run history']]))
     } else if (view === 'about') {
       panel.append(paragraph(`OntoReview ${config().engine_version || ''} provides the assessment, comparison and alignment engines.`),
@@ -564,6 +572,7 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
         ['Build', 'Choose an RDF file, a self-contained LinkML schema or a ZIP. If your file is greyed out, choose All files before opening the picker. ZIP files up to 50 MiB with up to 2,000 entries open in your browser. Only selected files are uploaded. You can also reuse a saved input. Choose a quality report, website, single HTML file, Markdown or MyST project. Remote imports stay off.'],
         ['Local projects', 'Open a ZIP and choose Review a project with local imports. Select a root RDF file, local dependencies and optionally one competency question file. Up to 20 files share the 10 MiB limit. Match imports by ontology IRI, version IRI, relative path or a custom alias. For a collection, enable its index and choose Website. Add language codes under Documentation.'],
         ['Quality issues', 'Choose a saved run, filter by severity or search a term IRI. Expand an issue to read the findings and affected terms. Check coverage shows exactly which evaluators ran.'],
+        ['External checks', 'Sign in and expand External checks in a quality report. Preview the provider and data, then approve one request. OOPS! receives the root ontology. Other checks send the selected IRI or contact the selected address. Results are private to you.'],
         ['Review fixes', 'Select safe changes, fill in missing values or inspect the proposed additions and removals. Download the revised ontology, patch and record. The original stays in your workspace.'],
         ['Resume a review', 'Choose Resume review in Run history to return to your last edit. Decisions and kept drafts are private to you. Ignore hides a finding on this run. Ignore in future builds remembers matching suggestions for this ontology in this workspace. Use Show ignored and Restore to undo it.'],
         ['AI drafts', 'Sign in and open Review fixes. Draft a description, definition, domain or range, or refine an existing definition. Select up to five fields and preview each context before sending it to OpenAI. You can stop between requests. Reopen the review to find completed drafts. Edit and accept each change separately. Every request counts towards the daily limit, including failed attempts.'],
