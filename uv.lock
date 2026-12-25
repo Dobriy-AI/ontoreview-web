@@ -549,8 +549,8 @@ wheels = [
 
 [[package]]
 name = "ontoreview"
-version = "1.0.5"
-source = { git = "https://github.com/sensein/ontoreview.git?rev=840bc1c91d24a1c1940f4e8a944f695917d08bb2#840bc1c91d24a1c1940f4e8a944f695917d08bb2" }
+version = "1.0.13"
+source = { git = "https://github.com/sensein/ontoreview.git?rev=f19835bb6d7fc5dfe8765cadced1ad60f090b6a3#f19835bb6d7fc5dfe8765cadced1ad60f090b6a3" }
 dependencies = [
     { name = "jinja2" },
     { name = "markdown-it-py" },
@@ -598,7 +598,7 @@ requires-dist = [
     { name = "itsdangerous", specifier = ">=2.2,<3" },
     { name = "joserfc", specifier = ">=1,<2" },
     { name = "kubernetes", specifier = ">=30,<36" },
-    { name = "ontoreview", git = "https://github.com/sensein/ontoreview.git?rev=840bc1c91d24a1c1940f4e8a944f695917d08bb2" },
+    { name = "ontoreview", git = "https://github.com/sensein/ontoreview.git?rev=f19835bb6d7fc5dfe8765cadced1ad60f090b6a3" },
     { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.2,<4" },
     { name = "pydantic-settings", specifier = ">=2.7,<3" },
     { name = "uvicorn", specifier = ">=0.30,<1" },
@@ -643,16 +643,17 @@ wheels = [
 
 [[package]]
 name = "posthog"
-version = "8.4.0"
+version = "8.20.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "distro" },
     { name = "requests" },
     { name = "typing-extensions" },
+    { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/96/db/fead2ee6a3b6038a81bce4d1390ce0e06705ce56859ddab272969eea5cf0/posthog-8.4.0.tar.gz", hash = "sha256:9e92f721796e28aa0f5048e35acb4934b3f27ae1f343960675668fcd84992938", size = 1060156, upload-time = "2026-11-27T07:35:30.393Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/36/74/cafed6cf92a885d1e607ab4a067068f815317c0cc413de988ed9811a4bd0/posthog-8.20.1.tar.gz", hash = "sha256:51ce0a671af16a80f0b99f03f86069df9b819adc5bb19dc56300162a4ff8dd37", size = 620755, upload-time = "2026-12-21T16:19:25.713Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6b/6c/21d9039c273e962996d7a29abc9cb29006bcd19047165ef60628f1265fad/posthog-8.4.0-py3-none-any.whl", hash = "sha256:49ef27ecdb05fead3a5ab99ee05a3d69954704574c59df10417db19d5a51d904", size = 1213945, upload-time = "2026-11-27T07:35:28.479Z" },
+    { url = "https://files.pythonhosted.org/packages/1d/6c/9acd927d8eab63fe52f1fa00dbc2a258d4c66e7fc4e5c5c9ed305a277350/posthog-8.20.1-py3-none-any.whl", hash = "sha256:683a0719f8d0933bf843db393a552f1466f05ff6ba60fb9b668dca15494ea0f5", size = 705365, upload-time = "2026-12-21T16:19:24.206Z" },
 ]
 
 [[package]]

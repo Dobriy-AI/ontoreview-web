@@ -16,6 +16,14 @@ Developing server mode inside the original repository is also reasonable if its 
 
 The quality adapter covers built-in rules, offline IRI checks, local OntoCheck metrics, ROBOT and HermiT. Its contract tests exercise actual findings, consistency and inconsistency, result shape and coverage, source hashing, unchanged input, ignored local configuration, disabled imports and malformed input. Python network access is disabled during tests. Kubernetes acceptance separately verifies container confinement, including native Java processes.
 
+## Hosted engine 1.0.13
+
+The [changes since 1.0.5](https://github.com/sensein/ontoreview/compare/840bc1c91d24a1c1940f4e8a944f695917d08bb2...f19835bb6d7fc5dfe8765cadced1ad60f090b6a3) include the switch from `OB` to `OR` rule identifiers. Saved results retain their original codes and engine version. Running current checks creates a separate assessment using the saved input.
+
+The image unpacks the pinned vocabulary database once under `ONTOREVIEW_BUNDLE_DIR`. The API reads this snapshot directly. Each assessment gets a disposable cache for the built-in reuse rule and IRI checks. Keep online reuse searches and Wikidata disabled so uploaded labels stay in the worker. On the example ontology, OR029 now identifies potential matches for Document and Report, bringing the example to eight distinct issues.
+
+For rollout, test a guest assessment, a saved report and a term search in staging. Pause new submissions and drain existing jobs before switching revisions. Use the same engine revision for the API, dispatcher and worker image, then verify `/api/config` and a new assessment before reopening submissions. The dispatcher and worker both reject jobs queued for another engine revision. Follow the same sequence on rollback.
+
 ## Adopt an upstream improvement
 
 1. Review the upstream change and choose its full commit SHA or resolve a release tag to a SHA.

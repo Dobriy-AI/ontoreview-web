@@ -71,6 +71,8 @@ def assess(source: Path) -> dict:
             "ontocheck_network": False,
             "iri_checks": "on",
             "iri_network": False,
+            "reuse_online": False,
+            "reuse_wikidata": False,
             "iri_repositories": False,
             "iri_resolve": False,
             "cdi": "off",
@@ -80,11 +82,11 @@ def assess(source: Path) -> dict:
     started = datetime.now(UTC)
     loaded = load_ontology(source, fmt=config.format, load_imports=False)
     ontology = extract(loaded, config)
-    report = run_checks(ontology, loaded.graph, config)
-    # The upstream cache records each run. Keep it disposable and independent
-    # of the process home directory, which is read-only in hosted workers.
+    # OR029 opens the term cache during the built-in checks. Both it and the
+    # IRI evaluator must use the same disposable database for this upload.
     with tempfile.TemporaryDirectory(prefix="iri-") as scratch:
         config.evaluation.iri_db = str(Path(scratch) / "terms.sqlite3")
+        report = run_checks(ontology, loaded.graph, config)
         report.external.append(
             check_iris(loaded.graph, config.evaluation, source.name, ontology.namespace)
         )

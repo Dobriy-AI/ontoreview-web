@@ -2,10 +2,10 @@
   "schema": "ontoreview.evaluation/1",
   "tool": {
     "name": "OntoReview",
-    "version": "1.0.5"
+    "version": "1.0.13"
   },
-  "started_at": "2026-11-28T01:32:53+00:00",
-  "finished_at": "2026-11-28T01:32:58+00:00",
+  "started_at": "2026-12-25T13:11:16+00:00",
+  "finished_at": "2026-12-25T13:11:21+00:00",
   "ontology": {
     "iri": "https://example.org/ontology/",
     "title": null,
@@ -19,7 +19,7 @@
       "title": "Built-in rules",
       "status": "ran",
       "rules": 26,
-      "findings": 10,
+      "findings": 12,
       "scope": "26 built-in rules."
     },
     "robot": {
@@ -66,12 +66,12 @@
     }
   },
   "summary": {
-    "distinct_issues": 7,
-    "raw_findings": 20,
+    "distinct_issues": 8,
+    "raw_findings": 22,
     "by_severity": {
       "error": 4,
       "warning": 2,
-      "info": 1
+      "info": 2
     },
     "reported_by_several_checks": 5,
     "consistent": true,
@@ -80,7 +80,7 @@
   },
   "issues": [
     {
-      "key": "OB010",
+      "key": "OR010",
       "title": "Term without a label",
       "severity": "error",
       "elements": [
@@ -99,7 +99,7 @@
       ]
     },
     {
-      "key": "OB003",
+      "key": "OR003",
       "title": "No license declared",
       "severity": "error",
       "elements": [
@@ -117,7 +117,7 @@
       ]
     },
     {
-      "key": "OB002",
+      "key": "OR002",
       "title": "Ontology has no description",
       "severity": "error",
       "elements": [
@@ -133,7 +133,7 @@
       ]
     },
     {
-      "key": "OB001",
+      "key": "OR001",
       "title": "Ontology has no title",
       "severity": "error",
       "elements": [
@@ -149,7 +149,7 @@
       ]
     },
     {
-      "key": "OB011",
+      "key": "OR011",
       "title": "Term without a definition",
       "severity": "warning",
       "elements": [
@@ -168,7 +168,7 @@
       ]
     },
     {
-      "key": "OB005",
+      "key": "OR005",
       "title": "No creators",
       "severity": "warning",
       "elements": [],
@@ -180,7 +180,22 @@
       ]
     },
     {
-      "key": "OB004",
+      "key": "OR029",
+      "title": "Possible re-definition of a standard term",
+      "severity": "info",
+      "elements": [
+        "https://example.org/ontology/Document",
+        "https://example.org/ontology/Report"
+      ],
+      "found_by": [
+        "OntoReview"
+      ],
+      "anchors": [
+        "quality-builtin"
+      ]
+    },
+    {
+      "key": "OR004",
       "title": "No version information",
       "severity": "info",
       "elements": [],

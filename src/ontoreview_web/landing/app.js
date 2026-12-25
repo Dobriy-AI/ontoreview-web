@@ -13,6 +13,7 @@ const findings = [
   { title: 'Ontology has no title', severity: 'error', terms: ['Ontology'], tools: 'OntoReview, ROBOT', explanation: 'Add a title to identify the ontology for its readers.' },
   { title: 'Term without a definition', severity: 'warning', terms: ['Document', 'Report'], tools: 'OntoReview, OntoCheck, ROBOT', explanation: 'Definitions make the intended meaning of each term explicit.' },
   { title: 'No creators', severity: 'warning', terms: [], tools: 'OntoReview', explanation: 'Credit the people or organisations responsible for the ontology.' },
+  { title: 'Possible re-definition of a standard term', severity: 'info', terms: ['Document', 'Report'], tools: 'OntoReview', explanation: 'Compare these terms with existing ones such as foaf:Document. Reuse an existing term if its meaning matches.' },
   { title: 'No version information', severity: 'info', terms: [], tools: 'OntoReview', explanation: 'A version identifier makes it easier to distinguish releases.' }
 ]
 const labels = { error: 'Error', warning: 'Warning', info: 'Info' }

@@ -3,8 +3,9 @@
 import io
 import json
 import sqlite3
+from contextlib import closing
+from functools import cache
 from hashlib import sha256
-from importlib.metadata import distribution
 from typing import Literal
 from uuid import UUID
 
@@ -13,6 +14,15 @@ from pydantic import BaseModel, ConfigDict
 
 from .contracts import MAX_RESULT, SCHEMAS, bundle_inputs
 from .database import QueueFull
+
+
+@cache
+def _terms_uri():
+    # The engine resolves the compressed package to its read-only snapshot.
+    # Resolve once per process to avoid hashing the archive on each keystroke.
+    from ontoreview.quality_checks.iri import bundled_db
+
+    return bundled_db().resolve().as_uri() + "?mode=ro&immutable=1"
 
 
 class AnalysisRequest(BaseModel):
@@ -99,19 +109,21 @@ def register_reviews(app, db, objects, settings, workspace_access, current_user,
         offset: int = Query(0, ge=0, le=1000000),
     ):
         current_user(request)
-        path = distribution("ontoreview").locate_file("ontoreview/data/iri/top_terms.sqlite3")
-        pattern = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        with sqlite3.connect(path.as_uri() + "?mode=ro", uri=True) as connection:
-            connection.row_factory = sqlite3.Row
+        where = ""
+        params = ()
+        if q:
+            pattern = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
             where = "WHERE t.iri LIKE ? ESCAPE '\\' OR t.labels LIKE ? ESCAPE '\\'"
-            total = connection.execute(
-                "SELECT count(*) FROM terms t " + where, (pattern, pattern)
-            ).fetchone()[0]
+            params = (pattern, pattern)
+        with closing(sqlite3.connect(_terms_uri(), uri=True)) as connection:
+            connection.row_factory = sqlite3.Row
+            count = connection.execute("SELECT count(*) FROM terms t " + where, params)
+            total = count.fetchone()[0]
             rows = connection.execute(
                 "SELECT t.*,d.metadata FROM terms t JOIN documents d ON d.key=t.document_key "
                 + where
                 + " ORDER BY t.iri,t.document_key LIMIT 100 OFFSET ?",
-                (pattern, pattern, offset),
+                (*params, offset),
             ).fetchall()
             items = []
             for row in rows:
