@@ -2,12 +2,75 @@
 
 import base64
 import json
+import signal
+import threading
+import time
+from contextlib import contextmanager
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from .contracts import FORMATS, MAX_RESULT
+
+# Only spend a small part of an isolated assessment on optional previews.
+PREVIEW_SECONDS = 2.0
+PREVIEW_BUDGET = 12.0
+
+
+@contextmanager
+def _preview_timeout(seconds):
+    # The Linux worker runs one assessment on its main thread. In library use,
+    # leave other threads and an existing alarm alone and check elapsed time.
+    deadline = time.monotonic() + seconds
+    interruptible = (
+        threading.current_thread() is threading.main_thread()
+        and hasattr(signal, "setitimer")
+        and not signal.getitimer(signal.ITIMER_REAL)[0]
+    )
+
+    def expired(signum, frame):
+        raise TimeoutError
+
+    if interruptible:
+        previous = signal.signal(signal.SIGALRM, expired)
+    try:
+        if interruptible:
+            signal.setitimer(signal.ITIMER_REAL, seconds)
+        yield
+        if time.monotonic() >= deadline:
+            raise TimeoutError
+    finally:
+        if interruptible:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, previous)
+
+
+def preview_options(session, suggestions):
+    """Reuse the original session, including its enabled checks and cached baseline."""
+    deadline = time.monotonic() + PREVIEW_BUDGET
+    space = MAX_RESULT // 16
+    for suggestion in suggestions:
+        if not suggestion.options:
+            continue
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            suggestion.checked = {"unavailable": "budget"}
+            continue
+        try:
+            # precheck([]) would check the entire session. Pass exactly one suggestion.
+            with _preview_timeout(min(remaining, PREVIEW_SECONDS)):
+                session.precheck([suggestion])
+                size = len(json.dumps(suggestion.checked))
+            if size > space:
+                suggestion.checked = {"unavailable": "size"}
+            else:
+                space -= size
+        except TimeoutError:
+            suggestion.checked = {"unavailable": "timeout"}
+        except Exception:
+            # A failed option must not look like a check with no new findings.
+            suggestion.checked = {"unavailable": "error"}
 
 
 def add_file(web, name, data):
@@ -113,9 +176,12 @@ def review_outputs(session, options, web):
         external_suggestions(session, session.report.external)
     except Exception:
         notes.append("Some external findings could not be matched to suggested fixes.")
-    suggestions = session.suggestions
-    web["suggestions"] = [describe(s, session) for s in suggestions[:1000]]
-    web["suggestion_count"] = len(suggestions)
+    suggestions = session.suggestions[:1000]
+    # Saving a revised copy already runs the full combined upstream recheck.
+    if not options.fixes:
+        preview_options(session, suggestions)
+    web["suggestions"] = [describe(s, session) for s in suggestions]
+    web["suggestion_count"] = len(session.suggestions)
     with TemporaryDirectory(prefix="outputs-") as tmp:
         directory = Path(tmp)
         source = session.source
@@ -148,6 +214,21 @@ def review_outputs(session, options, web):
 def fit_result(result):
     """Keep the original assessment if optional exports would overflow the transfer limit."""
     web = result.get("web", {})
+    size = len(json.dumps(result))
+    if size <= MAX_RESULT:
+        return
+    # Drop optional previews before sacrificing an export or a reviewable suggestion.
+    for item in reversed(web.get("suggestions", [])):
+        checked = item.get("checked", {})
+        if checked.get("options"):
+            item["checked"] = {"unavailable": "size"}
+            size -= len(json.dumps(checked)) - len(json.dumps(item["checked"]))
+            if size <= MAX_RESULT:
+                return
+    # Even small status markers can put a nearly full report over the limit.
+    for item in web.get("suggestions", []):
+        if item.get("checked", {}).get("unavailable"):
+            item["checked"] = {}
     if len(json.dumps(result)) <= MAX_RESULT:
         return
     notes = web.setdefault("notes", [])

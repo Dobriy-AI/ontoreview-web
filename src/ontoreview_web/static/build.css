@@ -95,6 +95,18 @@
 .draft-body pre { max-height: 220px; overflow: auto; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .draft-body .tool-actions { margin: 12px 0 0; }
 .fix-editor code { display: block; padding: 8px; font-size: 12px; white-space: pre-wrap; }
+.fix-editor .option-preview code { display: grid; grid-template-columns: 1ch minmax(0,1fr); gap: 7px; border-radius: 6px; margin: 4px 0; line-height: 1.55; }
+.fix-impact { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,255px),1fr)); gap: 10px; margin-top: 16px; }
+.impact-group, .impact-unavailable { min-width: 0; padding: 14px 16px; border-radius: 10px; font-size: 14px; line-height: 1.5; background: #f3f5fa; color: #48566f; }
+.impact-unavailable { display: flex; flex-direction: column; gap: 4px; }
+.impact-group.resolved { background: #e6faf2; color: #125942; }
+.impact-group.introduced, .fix-badge.impact-warning { background: #fff3da; color: #814008; }
+.impact-group strong { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.impact-count { display: inline-grid; place-items: center; min-width: 24px; padding: 2px 6px; background: white; border-radius: 12px; font-size: 13px; }
+.impact-group ul { list-style: none; padding: 0; margin: 0; max-height: 15rem; overflow: auto; }
+.impact-group li + li { margin-top: 8px; }
+.impact-rule { margin-right: 7px; font-size: 12px; }
+.impact-scope { margin: 8px 0 0; line-height: 1.5; }
 .diff-add { background: #ecfcf5; color: #125942; }
 .diff-remove { background: #fff0ef; color: #913427; }
 @media (max-width: 1060px) {

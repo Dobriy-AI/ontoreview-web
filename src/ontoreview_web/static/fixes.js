@@ -17,6 +17,49 @@ function inputFor(field) {
   return {input,label}
 }
 
+const missingImpact = {
+  timeout:'Checking this suggestion took too long.',
+  budget:'This assessment reached its preview time limit.',
+  error:'OntoReview could not check this suggestion on a copy.',
+  size:'The preview exceeded the report size limit.',
+}
+
+function impactPanel(item,index) {
+  const panel = node('div','','fix-impact')
+  const result = item.checked?.options?.[index]
+  if (!Array.isArray(result?.fixed) || !Array.isArray(result?.new_findings)) {
+    const reason = missingImpact[item.checked?.unavailable] ||
+      'This report has no preview for this option. Use Run current checks to create a fresh assessment.'
+    panel.classList.add('impact-unavailable')
+    panel.append(node('strong','Preview unavailable'),node('span',reason))
+    return panel
+  }
+  for (const [title,findings,style] of [
+    ['Would resolve',result.fixed,'resolved'],
+    ['Would introduce',result.new_findings,'introduced'],
+  ]) {
+    const group = node('div','','impact-group ' + (findings.length ? style : 'unchanged'))
+    const heading = node('strong',title)
+    heading.append(node('span',String(findings.length),'impact-count'))
+    group.append(heading)
+    if (findings.length) {
+      const list = node('ul')
+      for (const message of findings) {
+        const row = node('li')
+        const rule = message.match(/^[A-Z]+[0-9]+ /)?.[0]
+        if (rule) row.append(node('b',rule.trim(),'impact-rule'))
+        row.append(message.slice(rule?.length || 0))
+        list.append(row)
+      }
+      group.append(list)
+    } else {
+      group.append(node('span',style === 'resolved' ? 'No findings resolved.' : 'No new findings.'))
+    }
+    panel.append(group)
+  }
+  return panel
+}
+
 function editor(item, entry, changed, drafts) {
   const box = node('div','','fix-editor')
   if (item.explanation) box.append(node('p',item.explanation,'or-hint'))
@@ -45,22 +88,40 @@ function editor(item, entry, changed, drafts) {
   }
   let index = entry.option
   if (item.options.length) {
-    const diff = node('div')
+    const diff = node('div','','option-preview')
+    const impact = node('div')
+    impact.setAttribute('aria-live','polite')
+    impact.setAttribute('aria-atomic','true')
     const preview = () => {
       const option = item.options[index]
-      diff.replaceChildren(node('p',option.reason || option.label,'or-hint'))
+      impact.replaceChildren(impactPanel(item,index))
+      const reason = option.reason?.replace(/; ([a-z])/g,(_,letter) => '. ' + letter.toUpperCase())
+      diff.replaceChildren(node('p',reason || option.label,'or-hint'))
       for (const [type,prefix] of [['remove','− '],['add','+ ']]) {
-        for (const triple of option[type]) diff.append(node('code',prefix + triple.join(' '),'diff-' + type))
+        for (const triple of option[type]) {
+          const line = node('code','','diff-' + type)
+          line.append(node('span',prefix),node('span',triple.join(' ')))
+          diff.append(line)
+        }
       }
     }
     if (item.options.length > 1) {
       const select = choice(item.options.map((o,i) => [i,o.label]),index)
       select.setAttribute('aria-label','Proposed change')
-      select.oninput = () => { index = select.selectedIndex; preview() }
-      box.append(select)
+      select.onchange = () => {
+        index = select.selectedIndex
+        entry.option = index
+        preview()
+        // Browsing another option never approves it, even after accepting the previous one.
+        changed('editing')
+      }
+      const label = node('label','Proposed change','review-field')
+      label.append(select)
+      box.append(label)
     }
     preview()
-    box.append(diff)
+    const scope = node('p','Built-in checks cover this option alone. Saving a revised copy rechecks all accepted changes together.','or-hint impact-scope')
+    box.append(diff,impact,scope)
   }
   const decision = () => {
     const values = {}
@@ -78,7 +139,7 @@ function editor(item, entry, changed, drafts) {
     entry.values = Object.fromEntries(Object.entries(fields).map(([name,input]) => [name,input.value]))
     entry.option = index
   }
-  box.addEventListener('input', changed)
+  if (item.fields.length) box.addEventListener('input', () => changed('accepted'))
   return {box,decision,capture}
 }
 
@@ -144,13 +205,14 @@ export function fixReview(web, submit, feedback, drafts, saved, progress) {
     const always = node('button','Ignore in future builds','or-button')
     const restore = node('button','Restore','or-button')
     const badge = node('span','','fix-badge decision-badge')
-    label.append(badge)
+    const warning = node('span','','fix-badge impact-warning')
+    label.append(badge,warning)
     buttons.append(accept,once,always,restore)
     details.append(buttons)
     let edit
     function open() {
       if (!edit) {
-        edit = editor(item,entry,() => set('accepted'),drafts)
+        edit = editor(item,entry,set,drafts)
         details.insertBefore(edit.box,buttons)
       }
       edit.box.hidden = hidden()
@@ -160,11 +222,15 @@ export function fixReview(web, submit, feedback, drafts, saved, progress) {
       tick.checked = entry.status === 'accepted'
       tick.disabled = manual || hidden()
       accept.textContent = tick.checked ? 'Undo' : 'Accept'
+      accept.classList.toggle('primary',!tick.checked && item.options.length > 0)
       accept.hidden = tick.disabled
       once.hidden = always.hidden = hidden()
       restore.hidden = !hidden()
       badge.textContent = {accepted:'Accepted',ignored:'Ignored once',future:'Ignored in future builds'}[entry.status] || ''
       badge.hidden = !badge.textContent
+      const count = item.checked?.options?.[entry.option]?.new_findings?.length
+      warning.hidden = !count || hidden()
+      warning.textContent = count ? 'Would add ' + count + (count === 1 ? ' finding' : ' findings') : ''
       if (edit) edit.box.hidden = hidden()
     }
     function set(value,bulk=false) {
@@ -263,7 +329,7 @@ export function fixReview(web, submit, feedback, drafts, saved, progress) {
         return
       }
       await submit(progress.version())
-    } catch (error) { feedback(error.message); status.textContent = error.message; sync() }
+    } catch (error) { feedback(error.message); sync(); status.textContent = error.message }
   }
   redraw()
   sync()

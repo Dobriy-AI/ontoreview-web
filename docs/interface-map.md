@@ -10,6 +10,7 @@ The web service reads the upstream navigation, CSS and output labels from the pi
 | Quality check only | Build → Quality check only | Built-in rules, ROBOT, HermiT or ELK, offline IRI checks and local OntoCheck metrics. Open a report to see scope and coverage. |
 | Select rules | Build → Settings → Built-in rules | Change severity or turn a check off. Display filters on Quality issues are independent. |
 | Review and repair | Quality issues → Review fixes | Upstream FixSession suggestions, required fields, options, triple previews, safe selection and manual review. Save a separate copy with a patch and a change record. Review up to 1,000 suggestions and apply up to 250 decisions per copy within 64 KiB. |
+| Preview the impact of a fix | Quality issues → Review fixes → open a suggestion | Compare the built-in findings each proposed option would resolve and introduce alongside the statements it changes. Switching options requires a fresh acceptance. |
 | Resume a review | Run history → Resume review | Save changed fields, options, selections, last edited finding and explicitly kept drafts to the server. Undo a selection without losing edits. Ignore once or remember a matching suggestion for the same reviewer, workspace and ontology. Show ignored → Restore reverses that choice. |
 | AI drafts | Quality issues → Review fixes → open an eligible field | Sign in to draft a missing description or definition, or suggest a domain or range from the available choices. Preview the text, confirm sending it to OpenAI, then review and edit before saving. Only the value you accept goes into the normal repair flow. |
 | Verify edits | Quality issues → Check revised copy | The immediate summary compares built-in findings. Rechecking saves the revised file as a separate input for a full run, comparison or later builds. The earlier assessment keeps its original counts. |
@@ -29,7 +30,15 @@ The web service reads the upstream navigation, CSS and output labels from the pi
 - Local AI models, custom provider configuration, automatic batch drafts and rewriting existing definitions remain local features. Hosted drafts use the pinned prompts with the context available in the saved assessment.
 - Live repository lookups, endpoint checks and OOPS! would send information outside the worker. The worker has no network access.
 - Full CDI generality and scientific interoperability need the original models and domain references. Alignment alone cannot supply those scores.
-- Per-option simulations, editing the term database, plugins and local publishing tools remain outside this release.
+- Editing the term database, plugins and local publishing tools remain outside this release.
+
+## Fix impact previews
+
+New assessments call the pinned upstream `FixSession.precheck([suggestion])` inside the offline worker. Each suggestion with concrete options is checked separately against the unchanged baseline, using the assessment’s built-in rule settings. Manual findings and free-text fields have no predetermined option to preview. The external evaluators are available when checking the revised copy.
+
+A worker spends up to two seconds per suggestion and twelve seconds across the assessment. Preview data uses at most 1 MiB and yields space to the report and exports. A timeout, missing preview or failed check is marked unavailable. An empty list of findings means the check completed. Older reports can be reassessed with **Run current checks**. Selecting a different proposal saves an unapproved choice. Use **Accept** to include it in a revised copy. The engine rechecks the combined changes when writing the revision.
+
+The [impact browser test](../scripts/impact.browser.test.mjs) uses a disposable loopback service with [impact.ttl](../tests/fixtures/impact.ttl). The [comparison tests](../tests/test_impact.py) check both alternatives for OR024 against upstream, including the effect of disabling OR013.
 
 ## Private review progress
 
