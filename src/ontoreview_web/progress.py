@@ -163,20 +163,24 @@ class Review:
                         receipt(secret, self.job, self.reviewer, entry.id, draft),
                     ):
                         raise HTTPException(422, "This AI draft could not be verified.")
-                match = (self.workspace, self.reviewer, self.scope, entry.fingerprint)
-                if entry.status == "future":
-                    c.execute(
-                        "INSERT INTO review_ignores VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING",
-                        match,
-                    )
-                else:
-                    # Restore followed by Accept can be coalesced into a single save.
-                    c.execute(
-                        """DELETE FROM review_ignores WHERE workspace_id=%s AND reviewer=%s
-                              AND ontology=%s AND fingerprint=%s""",
-                        match,
-                    )
                 entries[entry.id] = entry.model_dump(exclude_none=True)
+            # Apply bulk selections in at most two queries. A restore and a new
+            # acceptance may be coalesced into a single save.
+            scope = (self.workspace, self.reviewer, self.scope)
+            remember = [e.fingerprint for e in changes.entries if e.status == "future"]
+            restore = [e.fingerprint for e in changes.entries if e.status != "future"]
+            if remember:
+                c.execute(
+                    """INSERT INTO review_ignores (workspace_id,reviewer,ontology,fingerprint)
+                    SELECT %s,%s,%s,unnest(%s::text[]) ON CONFLICT DO NOTHING""",
+                    (*scope, remember),
+                )
+            if restore:
+                c.execute(
+                    """DELETE FROM review_ignores WHERE workspace_id=%s AND reviewer=%s
+                    AND ontology=%s AND fingerprint=ANY(%s)""",
+                    (*scope, restore),
+                )
             if len(json.dumps(entries, ensure_ascii=False).encode()) > 512 * 1024:
                 raise HTTPException(
                     413, "Review exceeds the draft size limit. Shorten your edits and retry."

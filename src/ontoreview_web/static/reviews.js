@@ -552,7 +552,11 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
     const profile = view === 'issues' ? 'rules' : view
     // A bookmarked review can be older than the first page of history.
     if (view === 'issues' && requested && !jobs.some(j => j.id === requested)) {
-      if (!/^[0-9a-f-]{36}$/.test(requested)) { empty('Invalid assessment link.'); return }
+      // Resolve the workspace history first. A short page already covers every run.
+      if (jobs.length < 50 || !/^[0-9a-f-]{36}$/.test(requested)) {
+        empty('This assessment is unavailable in this workspace.')
+        return
+      }
       try {
         const requestedJob = await api('/api/workspaces/' + workspace() + '/jobs/' + requested)
         if (token !== generation) return

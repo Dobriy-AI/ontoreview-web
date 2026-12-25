@@ -47,6 +47,10 @@ const workspacePicker = createWorkspacePicker(document.querySelector('.workspace
   }
   track('workspace-change', 'workspace')
   currentWorkspace = workspace.id
+  if (route()[0] === 'issues') {
+    lastRoute = '#issues'
+    history.replaceState(null,'',lastRoute)
+  }
   historyPages = 1
   jobs = []
   reviews.reset()
