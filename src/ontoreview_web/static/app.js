@@ -1,5 +1,6 @@
 import {createWorkspacePicker} from './workspace-picker.js'
 import {createBuild, outputName} from './build.js'
+import {projectType,revisedProject} from './source-picker.js'
 import {createReviews, views} from './reviews.js'
 
 const track = (...args) => window.OntoReviewAnalytics?.track(...args)
@@ -151,7 +152,7 @@ async function loadHistory() {
       for (const kind of job.state === 'completed' ? ['input', 'result'] : job.source_sha256 ? ['input'] : []) {
         const link = document.createElement('a')
         link.href = `/api/workspaces/${workspace}/jobs/${job.id}/download/${kind}`
-        link.textContent = kind === 'input' ? job.profile === 'rules' ? 'Ontology' : 'Input snapshot' : 'JSON result'
+        link.textContent = kind === 'input' ? job.profile === 'rules' ? (/\.zip$/i.test(job.original_name) ? 'Project ZIP' : 'Ontology') : 'Input snapshot' : 'JSON result'
         links.append(link)
       }
       const actions = cell(row, '')
@@ -220,7 +221,9 @@ async function recheck(job, web) {
   if (!response.ok) throw new Error('The revised copy could not be loaded.')
   const data = await response.blob()
   if (workspace !== currentWorkspace) return
-  await upload(new File([data], web.revision.name), {...web.options,output:'check'})
+  const file = web.project ? await revisedProject(data,web.project,maxBytes) : new File([data], web.revision.name)
+  if (workspace !== currentWorkspace) return
+  await upload(file, {...web.options,output:'check'})
 }
 async function upload(file, options) {
   const workspace = currentWorkspace
@@ -231,7 +234,8 @@ async function upload(file, options) {
   track('assessment-start', 'rules')
   try {
     const job = await api(`/api/workspaces/${currentWorkspace}/jobs?filename=${encodeURIComponent(file.name)}`, {
-      method: 'POST', headers: {'Content-Type': 'application/octet-stream', 'X-OntoReview-Options': JSON.stringify(options)}, body: file
+      method: 'POST', headers: {'Content-Type': 'application/octet-stream', 'X-OntoReview-Options': JSON.stringify(options),
+        ...(file.type === projectType ? {'X-OntoReview-Project':'1'} : {})}, body: file
     })
     if (currentWorkspace !== workspace) return
     track('assessment-queued', 'rules')
@@ -248,7 +252,7 @@ async function start() {
   serviceConfig = config
   element('environment').textContent = config.environment
   maxBytes = config.max_upload_bytes
-  element('upload-limit').textContent = `Up to ${Math.round(maxBytes / 1024 / 1024)} MiB per ontology. ZIP files open in your browser.`
+  element('upload-limit').textContent = `Up to ${Math.round(maxBytes / 1024 / 1024)} MiB per ontology or selected project, including its manifest. ZIP files open in your browser.`
   if (!config.login_configured) {
     for (const link of document.querySelectorAll('a[href="/auth"]')) {
       link.removeAttribute('href')

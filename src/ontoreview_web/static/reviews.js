@@ -131,8 +131,9 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
     root.append(select)
     if (selected.state !== 'completed') {
       const panel = card(selected.state === 'failed' ? 'Assessment failed' : 'Assessment in progress')
+      panel.dataset.featurehubPrivate = ''
       panel.append(paragraph(selected.state === 'failed'
-        ? 'The ontology could not be processed within the service limits. Check the file format and try again.'
+        ? selected.error_code?.startsWith('project:') ? selected.error_code.slice(8) : 'The ontology could not be processed within the service limits. Check the file format and try again.'
         : 'This view will update when the worker finishes.'), link('Open run history', '#history'))
       root.append(panel)
       return null
@@ -159,6 +160,41 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
     return group
   }
 
+  function projectSummary(web) {
+    const project = web.project
+    const box = node('div','','project-summary')
+    box.dataset.featurehubPrivate = ''
+    const files = fold('Project files (' + project.files.length + ')')
+    files.append(table(['File','Role','Size'],project.files.map(file => [
+      file.path,file.path === project.root ? 'Root ontology' : file.path === project.questions ? 'Competency questions' :
+        project.imports.some(row => row.path === file.path) ? 'Local import' : 'Additional ontology',
+      file.size.toLocaleString() + ' B',
+    ])))
+    if (project.imports.length) files.append(table(['Imported IRI or path','Local file'],project.imports.map(item => [item.iri,item.path])))
+    const imported = web.terms.filter(t => t.imported).length
+    box.append(node('strong',project.root),paragraph(project.imports.length + (project.imports.length === 1 ? ' local import loaded, ' : ' local imports loaded, ') + imported + (imported === 1 ? ' imported term.' : ' imported terms.') + ' External checks cover the root ontology.'),files)
+    if (web.collection?.length) {
+      const collection = fold('Collection websites (' + web.collection.length + ')')
+      collection.append(table(['Ontology','Source','Terms'],web.collection.map(item => [item.title,item.path,item.terms])))
+      box.append(collection)
+    }
+    if (web.questions?.length) {
+      const passed = web.questions.filter(q => q.status === 'passed').length
+      const questions = fold('Competency questions (' + passed + ' of ' + web.questions.length + ' passed)',true)
+      for (const q of web.questions) {
+        const row = fold(q.id + ' — ' + q.question)
+        const badge = node('span',q.status,'question-status')
+        badge.dataset.status = q.status
+        row.querySelector('summary').append(badge)
+        if (q.error) row.append(paragraph(q.error))
+        if (q.total) row.append(table(q.columns.slice(0,12),q.rows),paragraph('Showing ' + q.rows.length + ' of ' + q.total + ' rows.'))
+        else if (!q.error) row.append(paragraph(q.status === 'untested' ? 'No query supplied.' : 'The query returned no matches.'))
+        questions.append(row)
+      }
+      box.append(questions)
+    }
+    return box
+  }
   function quality(document, job, saved, reload) {
     const web = document.web || {}
     const name = document.ontology?.title || job.original_name
@@ -173,6 +209,7 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
       catch (error) { feedback(error.message); event.target.disabled = false }
     }))
     heading.append(button('Build from this input', () => build.use(job,web.options)))
+    if (web.project) heading.append(projectSummary(web))
     if (web.options) {
       const r = web.revision
       const downloadsCard = r ? card('Revised ontology') : heading
@@ -324,6 +361,7 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
   function pairForm(profile, jobs) {
     const candidates = jobs.filter(job => job.profile === 'rules' && job.state === 'completed')
     const panel = card(profile === 'compare' ? 'Choose versions' : 'Choose source and reference')
+    if (candidates.some(job => /\.zip$/i.test(job.original_name))) panel.append(paragraph('Project comparisons and reference alignment use each root ontology.'))
     if (candidates.length < 2) {
       panel.append(paragraph('Upload and assess two ontology files to run this analysis.'), link('Upload an ontology', '#build'))
       root.append(panel)
@@ -480,7 +518,7 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
         if (inventory) {
           const matched = inventory.filter(item => [item.label, item.iri, item.definition].join(' ').toLowerCase().includes(query.toLowerCase()))
           total = matched.length
-          rows = matched.slice(offset, offset + 100).map(item => [item.label, item.iri, item.kind.replaceAll('_', ' '), item.definition || '', item.deprecated ? 'Deprecated' : ''])
+          rows = matched.slice(offset, offset + 100).map(item => [item.label, item.iri, item.kind.replaceAll('_', ' '), item.definition || '', [item.imported ? 'Imported' : '',item.deprecated ? 'Deprecated' : ''].filter(Boolean).join(', ')])
         } else {
           const data = await api(`/api/terms?q=${encodeURIComponent(query)}&offset=${offset}`)
           if (id !== requestId || token !== generation) return
@@ -523,7 +561,8 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
       panel.append(document.getElementById('app-about-links').content.cloneNode(true))
     } else {
       for (const [title, text] of [
-        ['Build', 'Choose an RDF file, a self-contained LinkML schema or a ZIP. If your file is greyed out, choose All files before opening the picker. ZIP files up to 50 MiB with up to 2,000 entries open in your browser. Only the file you select is uploaded. You can also reuse a saved input. Choose a quality report, website, single HTML file, Markdown or MyST project. Imports are not fetched.'],
+        ['Build', 'Choose an RDF file, a self-contained LinkML schema or a ZIP. If your file is greyed out, choose All files before opening the picker. ZIP files up to 50 MiB with up to 2,000 entries open in your browser. Only selected files are uploaded. You can also reuse a saved input. Choose a quality report, website, single HTML file, Markdown or MyST project. Remote imports stay off.'],
+        ['Local projects', 'Open a ZIP and choose Review a project with local imports. Select a root RDF file, local dependencies and optionally one competency question file. Up to 20 files share the 10 MiB limit. Match imports by ontology IRI, version IRI, relative path or a custom alias. For a collection, enable its index and choose Website. Add language codes under Documentation.'],
         ['Quality issues', 'Choose a saved run, filter by severity or search a term IRI. Expand an issue to read the findings and affected terms. Check coverage shows exactly which evaluators ran.'],
         ['Review fixes', 'Select safe changes, fill in missing values or inspect the proposed additions and removals. Download the revised ontology, patch and record. The original stays in your workspace.'],
         ['Resume a review', 'Choose Resume review in Run history to return to your last edit. Decisions and kept drafts are private to you. Ignore hides a finding on this run. Ignore in future builds remembers matching suggestions for this ontology in this workspace. Use Show ignored and Restore to undo it.'],

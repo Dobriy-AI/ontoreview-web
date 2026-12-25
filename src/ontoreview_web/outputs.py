@@ -145,7 +145,7 @@ def revised_copy(session, decisions, directory, web):
     return result.path
 
 
-def documents(source, cfg, output, directory, web):
+def documents(source, cfg, output, directory, web, project=None):
     from ontoreview.build import build, build_single_file, export_docs
 
     # Keep upstream's built-in checks in the docs. The hosted report has the
@@ -160,7 +160,31 @@ def documents(source, cfg, output, directory, web):
         add_file(web, html.name, html.read_bytes())
         return
     root = directory / "docs"
-    if output == "site":
+    if output == "site" and project and project.manifest.collection:
+        from ontoreview.collection import build_collection, find_ontologies, slugs_for
+
+        files, _ = find_ontologies(project.folder)
+        slugs = slugs_for(files, project.folder)
+        if len(files) != len(project.manifest.files) - bool(project.questions) or len(
+            set(slugs.values())
+        ) != len(files):
+            web["notes"].append(
+                "For a collection, use distinct ontology names and .rdf instead of .xml."
+            )
+            return
+        config.format = None
+        result = build_collection(project.folder, out=root, config=config, deploy_files=False)
+        if result.failed:
+            web["notes"].append(
+                "Collection export failed for "
+                + ", ".join(e.source for e in result.failed)
+                + ". Check metadata requirements and file formats."
+            )
+            return
+        web["collection"] = [
+            {"path": e.source, "terms": e.terms, "title": e.title} for e in result.ok
+        ]
+    elif output == "site":
         build(source, out=root, config=config)
     else:
         export_docs(source, out=root, config=config, myst=output == "myst")
@@ -172,7 +196,7 @@ def documents(source, cfg, output, directory, web):
     add_file(web, archive.name, archive.read_bytes())
 
 
-def review_outputs(session, options, web):
+def review_outputs(session, options, web, project=None):
     from ontoreview.fixes import MissingMetadata
     from ontoreview.fixes.external import external_suggestions
     from ontoreview.report.html import quality_html
@@ -197,15 +221,35 @@ def review_outputs(session, options, web):
         if options.fixes:
             try:
                 source = revised_copy(session, options.fixes, directory, web)
+                if project:
+                    # Only the disposable workspace changes. Preserve all imports, aliases and questions.
+                    project.root.write_bytes(source.read_bytes())
+                    source = project.root
+                    snapshot = project.manifest.model_copy(deep=True)
+                    for member in snapshot.files:
+                        if member.path == snapshot.root:
+                            member.size = source.stat().st_size
+                    archive = directory / "ontology-v1.zip"
+                    snapshot.write(
+                        archive,
+                        lambda m: (
+                            project.questions
+                            if m.path == snapshot.questions
+                            else project.folder / m.path
+                        ).read_bytes(),
+                    )
+                    add_file(web, archive.name, archive.read_bytes())
+                    web["revision"]["name"] = archive.name
             except Exception:
                 web.pop("artifacts", None)
+                web.pop("revision", None)
                 notes.append(
                     "No revised copy was saved. Check the selected values and options, then try again."
                 )
                 return
         if options.build.output != "check":
             try:
-                documents(source, session.cfg, options.build.output, directory, web)
+                documents(source, session.cfg, options.build.output, directory, web, project)
             except MissingMetadata as error:
                 web["missing"] = error.missing
             except Exception:

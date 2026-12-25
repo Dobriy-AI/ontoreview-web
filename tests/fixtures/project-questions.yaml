@@ -1,0 +1,9 @@
+questions:
+  - id: CQ1
+    question: Is a book a creative work?
+    sparql: |
+      ASK { <https://example.org/books#Book> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/media#Work> }
+  - id: CQ2
+    question: Which classes are declared?
+    sparql: |
+      SELECT ?term WHERE { ?term a <http://www.w3.org/2002/07/owl#Class> } ORDER BY ?term

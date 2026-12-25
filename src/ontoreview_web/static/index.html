@@ -107,12 +107,26 @@
                     </select>
                   </div>
                   <input id="ontology" name="ontology" type="file" aria-describedby="source-help upload-limit source-status" required>
-                  <label class="review-field source-choice" id="archive-field" hidden>File inside ZIP
+                  <label id="project-toggle" class="tool-tick" hidden>
+                    <input type="checkbox" id="project-mode">Review a project with local imports
+                  </label>
+                  <label class="review-field source-choice" id="archive-field" hidden><span id="archive-label">File inside ZIP</span>
                     <select id="archive-file" required disabled></select>
                   </label>
                   <label class="review-field source-choice" id="format-field" hidden>File format
                     <select id="source-format" required disabled></select>
                   </label>
+                  <fieldset id="project-files" class="project-files" data-featurehub-private hidden disabled>
+                    <legend>Project files</legend>
+                    <p class="or-hint">Select local RDF files. OntoReview matches imports by relative path, ontology IRI or version IRI. Enter an alias if the import uses a different IRI.</p>
+                    <div id="project-members"></div>
+                    <label class="review-field" id="project-cq-label">Competency questions
+                      <select id="project-cq"></select>
+                      <span class="or-hint">Up to 25 questions, 128 KiB. Local ASK and SELECT queries only.</span>
+                    </label>
+                    <label class="tool-tick"><input type="checkbox" id="project-collection">Build a collection index and a site per ontology for Website output</label>
+                    <strong id="project-total" role="status"></strong>
+                  </fieldset>
                   <p class="or-hint" id="source-status" role="status"></p>
                   <p class="or-hint" id="source-help">Turtle (.ttl), RDF/XML, N-Triples, N3, JSON-LD with inline contexts or self-contained LinkML YAML.</p>
                   <p class="or-hint" id="upload-limit"></p>

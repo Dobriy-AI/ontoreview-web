@@ -21,6 +21,28 @@
 .picker-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin-bottom: 8px; }
 #file-filter { min-width: min(154px,100%); font-size: 13px; font-weight: 600; color: var(--or-primary); background-color: var(--or-primary-soft); border-color: transparent; padding-block: 6px; min-height: 36px; }
 #file-filter:is(:hover,:focus) { border-color: var(--or-primary); }
+#project-toggle { font-weight: 600; margin-top: 12px; color: var(--or-primary); }
+.project-files, .project-summary { min-width: 0; overflow-wrap: anywhere; border: 0; border-radius: 12px; background: var(--or-primary-soft); padding: 16px; margin: 18px 0 0; font-size: 14px; line-height: 1.5; }
+.project-files legend { float: left; width: 100%; font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+.project-files .or-hint { display: block; clear: both; margin: 0 0 12px; }
+.project-files .review-field { margin: 12px 0 0; }
+#project-members { max-height: 300px; overflow-y: auto; overscroll-behavior: contain; }
+#project-members > div { background: var(--or-card); padding: 5px 12px; border-radius: 8px; margin-bottom: 6px; }
+#project-members input[type=text] { font: inherit; width: 100%; min-width: 0; padding: 9px; border: 1px solid var(--or-line); border-radius: 6px; margin: 0 0 8px; }
+#project-total { display: inline-block; padding: 5px 10px; background: #e8f578; color: #242d10; border-radius: 6px; margin-top: 12px; }
+.project-summary .table-scroll { background: var(--or-card); border-radius: 8px; margin: 6px 0; }
+.project-summary .review-table td { min-width: 0; }
+.project-summary .review-table th { white-space: normal; }
+@media (max-width: 540px) {
+  .project-summary .review-table :is(td,th) { padding: 10px 7px; }
+  .project-summary .review-table th { font-size: 11px; }
+  .project-summary .review-table td:last-child:nth-child(3) { min-width: 58px; }
+}
+.project-summary .option-group[open] { padding-bottom: 4px; }
+.project-summary .option-group > summary { padding: 12px 0; }
+.question-status { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 9px; margin-inline-start: 10px; border-radius: 12px; background: var(--or-card); text-transform: capitalize; }
+.question-status[data-status=passed] { color: #0c4737; background: #73e5b7; }
+.question-status:is([data-status=failed],[data-status=error]) { color: #873428; background: #ffe4df; }
 #file-source .source-choice { margin: 10px 0 0; }
 #file-source #source-status:not(:empty) { font-weight: 500; color: var(--or-primary); overflow-wrap: anywhere; margin: 10px 0 6px; }
 #file-source #source-status.error { color: #a12e31; }

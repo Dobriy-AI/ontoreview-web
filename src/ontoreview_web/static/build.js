@@ -64,7 +64,7 @@ function controls(root, config, catalog, forBuild) {
   toggle(switches,'robot','ROBOT report')
   toggle(switches,'iri_checks','IRI checks')
   toggle(switches,'ontocheck','OntoCheck')
-  checks.append(switches,node('p','Checks run on the uploaded file and bundled vocabularies. Imports and online lookups are off.','or-hint'))
+  checks.append(switches,node('p','Project imports stay local. External checks use the root file. Online lookups are off.','or-hint'))
   rules.append(node('p','Override severity or turn off individual rules for this assessment.','or-hint'))
   for (const [id,rule] of Object.entries(catalog)) {
     const row = node('label','','rule-row')
@@ -87,10 +87,25 @@ function controls(root, config, catalog, forBuild) {
   language.maxLength = 12
   language.pattern = '[a-z]{2,3}(-[a-zA-Z0-9]{2,8})?'
   language.required = true
-  language.oninput = () => { config.language = language.value }
   const lang = node('label','Preferred language code (e.g. en or de)','review-field')
   lang.append(language)
-  docs.append(lang)
+  const extras = node('input')
+  extras.name = 'additional_languages'
+  extras.placeholder = 'de, fr, es'
+  extras.value = (config.additional_languages || []).join(', ')
+  extras.maxLength = 54
+  const additional = node('label','Additional website languages','review-field')
+  additional.append(extras,node('span','Up to four language codes. Pages use labels available in the ontology.','or-hint'))
+  function updateLanguages() {
+    config.language = language.value
+    const values = extras.value.split(',').map(value => value.trim()).filter(Boolean)
+    const valid = values.length <= 4 && values.every(value => new RegExp('^' + language.pattern + '$').test(value)) &&
+      new Set([config.language,...values].map(code => code.toLowerCase())).size === values.length + 1
+    extras.setCustomValidity(valid ? '' : 'Enter up to four distinct language codes, separated by commas.')
+    config.additional_languages = valid ? values : []
+  }
+  language.oninput = extras.oninput = updateLanguages
+  docs.append(lang,additional)
   select(docs,'layout','Website layout',{single:'Single page',multi:'Multiple pages'})
   toggle(docs,'require_metadata','Require title, description, license and creators')
   toggle(docs,'standalone','Include standalone HTML in the website')
@@ -130,6 +145,11 @@ function controls(root, config, catalog, forBuild) {
     for (const key of ['layout','standalone','llm']) docs.querySelector('[name="'+key+'"]').closest('label').hidden = forBuild && config.output !== 'site'
     if (check && !language.validity.valid) config.language = language.value = 'en'
     language.disabled = check
+    extras.disabled = additional.hidden = forBuild && config.output !== 'site'
+    if (extras.disabled) {
+      extras.setCustomValidity('')
+      config.additional_languages = []
+    } else updateLanguages()
   }
 }
 

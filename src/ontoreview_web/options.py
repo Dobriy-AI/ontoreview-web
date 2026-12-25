@@ -58,6 +58,7 @@ class BuildOptions(Options):
     )
     layout: Literal["single", "multi"] = "single"
     language: Language = "en"
+    additional_languages: list[Language] = Field(default_factory=list, max_length=4)
     require_metadata: bool = True
     include_annotation_properties: bool = True
     include_individuals: bool = True
@@ -70,6 +71,9 @@ class BuildOptions(Options):
 
     @model_validator(mode="after")
     def known_rules(self):
+        languages = {code.lower() for code in (self.language, *self.additional_languages)}
+        if len(languages) != len(self.additional_languages) + 1:
+            raise ValueError("Duplicate language")
         if self.rules and self.rules.keys() - rule_catalog().keys():
             raise ValueError("Unknown rule")
         return self

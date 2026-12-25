@@ -62,13 +62,19 @@ def unpack_inputs(source):
     paths, provenance = [], []
     for index, item in enumerate(files):
         suffix = Path(item["name"]).suffix.lower()
-        if suffix not in FORMATS:
+        if suffix not in FORMATS and suffix != ".zip":
             raise ValueError("Unsupported input format")
         data = base64.b64decode(item["data"], validate=True)
         if not 0 < len(data) <= MAX_INPUT or hashlib.sha256(data).hexdigest() != item["sha256"]:
             raise ValueError("Input size or hash mismatch")
         path = source.parent / (f"ontology-{index}" + suffix)
         path.write_bytes(data)
+        if suffix == ".zip":
+            from .projects import unpack
+
+            folder = path.with_suffix(".project")
+            manifest = unpack(path, folder)
+            path = folder / manifest.root
         paths.append(path)
         provenance.append({key: item[key] for key in ("name", "job_id", "sha256")})
     return paths, provenance

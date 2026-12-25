@@ -18,6 +18,7 @@ from .contracts import MAX_BUNDLE, MAX_RESULT, input_limit
 from .database import engine_revision
 from .engine import INPUT_FORMATS, analyse_pair, assess
 from .options import JobOptions
+from .projects import ProjectError
 
 WORK = Path("/work")
 
@@ -26,7 +27,7 @@ def stage(payload, directory=WORK):
     suffix = payload["suffix"]
     profile = payload.get("profile", "rules")
     limit = input_limit(profile)
-    valid_suffix = suffix in INPUT_FORMATS if profile == "rules" else suffix == ".json"
+    valid_suffix = suffix in (*INPUT_FORMATS, ".zip") if profile == "rules" else suffix == ".json"
     if not valid_suffix or payload["engine_revision"] != engine_revision():
         raise ValueError("Unsupported worker contract")
     options = JobOptions.model_validate(payload.get("options", {}))
@@ -55,7 +56,9 @@ def execute(directory=WORK):
     profile = task.get("profile", "rules")
     input_limit(profile)
     valid_suffix = (
-        source.suffix in INPUT_FORMATS if profile == "rules" else source.suffix == ".json"
+        source.suffix in (*INPUT_FORMATS, ".zip")
+        if profile == "rules"
+        else source.suffix == ".json"
     )
     if source.parent != directory or not valid_suffix:
         raise ValueError("Invalid staged input")
@@ -110,6 +113,8 @@ def main():
         write_status({"state": "running"})
         try:
             write_status(execute())
+        except ProjectError as exc:
+            write_status({"state": "failed", "error_code": "project:" + str(exc)[:480]})
         except Exception:
             write_status({"state": "failed", "error_code": "assessment_failed"})
         # Keep the pod alive only until the dispatcher has collected the result.

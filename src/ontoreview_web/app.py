@@ -25,6 +25,7 @@ from .database import Database, QueueFull, engine_revision
 from .identity import IdentityUnavailable, KeycloakOrganisations
 from .options import BuildOptions, rule_catalog
 from .presentation import brand_asset, navigation_icon, upstream_presentation
+from .projects import ProjectError, store_project
 from .reviews import register_reviews
 from .settings import Settings
 from .storage import ObjectStorage
@@ -322,8 +323,12 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
             or any(ord(c) < 32 for c in filename)
         ):
             raise HTTPException(400, "Choose a simple filename")
-        if Path(filename).suffix.lower() not in FORMATS:
-            raise HTTPException(415, "Choose an RDF ontology or a LinkML YAML schema")
+        project = request.headers.get("x-ontoreview-project") == "1"
+        allowed = {".zip"} if project else FORMATS
+        if Path(filename).suffix.lower() not in allowed:
+            raise HTTPException(
+                415, "Choose an RDF ontology, a LinkML YAML schema or a project ZIP"
+            )
         try:
             options = BuildOptions.model_validate_json(
                 request.headers.get("x-ontoreview-options", "{}")
@@ -362,8 +367,16 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
                 if size == 0:
                     raise HTTPException(400, "The uploaded file is empty")
                 file.seek(0)
+                checksum = digest.hexdigest()
+                if project:
+                    try:
+                        size, checksum = await run_in_threadpool(
+                            store_project, file, settings.max_upload_bytes
+                        )
+                    except ProjectError as exc:
+                        raise HTTPException(422, str(exc)) from None
                 await run_in_threadpool(objects.put, job["source_key"], file)
-            row = await run_in_threadpool(db.enqueue, job["id"], size, digest.hexdigest())
+            row = await run_in_threadpool(db.enqueue, job["id"], size, checksum)
             if row is None:
                 raise RuntimeError("Upload no longer accepts completion")
             return public_job(row)

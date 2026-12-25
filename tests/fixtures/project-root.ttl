@@ -1,0 +1,6 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix ex: <https://example.org/books#> .
+<https://example.org/books> a owl:Ontology ; owl:imports <https://example.org/media> .
+ex:Book a owl:Class ; rdfs:label "Book"@en, "Buch"@de ;
+    rdfs:subClassOf <https://example.org/media#Work> .

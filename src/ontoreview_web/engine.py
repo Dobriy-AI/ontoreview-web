@@ -76,6 +76,27 @@ def validate_local(source):
 
 
 def assess(source: Path, options: JobOptions | None = None) -> dict:
+    if source.suffix.lower() == ".zip":
+        from zipfile import BadZipFile
+
+        from .project_loader import local_project
+
+        try:
+            with local_project(source.resolve()) as project:
+                result = _assess(project.root, options, project)
+                result["source"].update(
+                    sha256=sha256(source.read_bytes()).hexdigest(),
+                    name=source.name,
+                    location=source.name,
+                )
+                fit_result(result)
+                return result
+        except BadZipFile:
+            raise ValueError("Invalid local project snapshot") from None
+    return _assess(source, options)
+
+
+def _assess(source, options, project=None):
     """Run a bounded upstream review with no configuration discovery or network imports."""
     options = options or JobOptions()
     preferences = options.build
@@ -120,7 +141,7 @@ def assess(source: Path, options: JobOptions | None = None) -> dict:
             "disable": [key for key, v in preferences.rules.items() if v == "off"],
             "severity": {key: v for key, v in preferences.rules.items() if v != "off"},
         },
-        languages=[preferences.language],
+        languages=[preferences.language, *preferences.additional_languages],
         deploy_files=False,
         source=str(source),
         format=INPUT_FORMATS[source.suffix.lower()],
@@ -147,11 +168,32 @@ def assess(source: Path, options: JobOptions | None = None) -> dict:
             "si": "off",
         },
     )
+    if project:
+        project.configure(config)
     started = datetime.now(UTC)
     with temporary_terms() as db_path:
         config.evaluation.iri_db = db_path
         session = FixSession(source, config=config)
         report, ontology, loaded = session.report, session.onto, session.loaded
+        web = {"options": preferences.model_dump()}
+        if project:
+            web["project"] = project.describe(loaded)
+            if project.questions:
+                from ontoreview.build import load_competency_questions
+
+                cq = load_competency_questions(config, loaded, ontology, report)
+                web["questions"] = [
+                    {
+                        "id": q.id,
+                        "question": q.question,
+                        "status": q.status,
+                        "error": q.error,
+                        "columns": q.columns,
+                        "rows": [[str(v)[:512] for v in row[:12]] for row in q.rows],
+                        "total": q.total_rows,
+                    }
+                    for q in cq.questions
+                ]
         selected = {"rules"}
         if preferences.iri_checks:
             selected.add("iri")
@@ -199,8 +241,7 @@ def assess(source: Path, options: JobOptions | None = None) -> dict:
                     )
                 report.external.append(item)
 
-        web = {"options": preferences.model_dump()}
-        review_outputs(session, options, web)
+        review_outputs(session, options, web, project)
         config.evaluation.iri_db = None
     reasoner = "ELK" if preferences.reasoner == "elk" else "HermiT"
     result = result_dict(
@@ -242,6 +283,7 @@ def assess(source: Path, options: JobOptions | None = None) -> dict:
                 "kind": t.kind,
                 "definition": t.definition,
                 "deprecated": t.deprecated,
+                "imported": t.imported,
             }
             for t in ontology.terms.values()
         ],
@@ -257,6 +299,7 @@ def analyse_pair(source: Path, profile: str, alignment: Alignment | None = None)
     if profile not in {"compare", "interoperability"}:
         raise ValueError("Unsupported pair analysis")
     paths, inputs = unpack_inputs(source)
+    # Pair tools compare root files, just like comparing two local sources.
     for path in paths:
         validate_local(path)
     result = {
@@ -270,7 +313,9 @@ def analyse_pair(source: Path, profile: str, alignment: Alignment | None = None)
         from ontoreview.diff import compare
         from ontoreview.loader import load_ontology
 
-        loaded = [load_ontology(p, fmt=INPUT_FORMATS[p.suffix], load_imports=False) for p in paths]
+        loaded = [
+            load_ontology(p, fmt=INPUT_FORMATS[p.suffix.lower()], load_imports=False) for p in paths
+        ]
         changelog = compare(*loaded, config=Config(reason=False, plugins=[]))
         changes = changelog.to_dict()
         web = result["web"] = {}
@@ -289,8 +334,10 @@ def analyse_pair(source: Path, profile: str, alignment: Alignment | None = None)
         from ontoreview.quality_checks.cdi.core import LocalFileSource, evaluate, load_ontology
 
         for index, path in enumerate(paths):
-            if INPUT_FORMATS[path.suffix] not in ("xml", "turtle"):
-                graph = load_rdf(path, fmt=INPUT_FORMATS[path.suffix], load_imports=False).graph
+            if INPUT_FORMATS[path.suffix.lower()] not in ("xml", "turtle"):
+                graph = load_rdf(
+                    path, fmt=INPUT_FORMATS[path.suffix.lower()], load_imports=False
+                ).graph
                 paths[index] = path.with_suffix(".ttl")
                 graph.serialize(destination=paths[index], format="turtle")
         alignment = alignment or Alignment()

@@ -14,6 +14,7 @@ from kubernetes.stream import stream
 
 from .contracts import SCHEMAS, input_limit
 from .database import Database, engine_revision
+from .projects import ProjectError
 from .settings import Settings
 from .storage import ObjectStorage
 from .worker import MAX_RESULT
@@ -175,6 +176,9 @@ class KubernetesWorkers:
                     raise ValueError("Result exceeds limit")
                 return result, status["summary"]
             if status["state"] == "failed":
+                code = status.get("error_code", "")
+                if code.startswith("project:") and job["original_name"].lower().endswith(".zip"):
+                    raise ProjectError(code[8:488])
                 raise RuntimeError("Assessment failed")
             time.sleep(2)
         raise TimeoutError("Worker exceeded its deadline")
@@ -223,6 +227,8 @@ def process(job, db, objects, workers, settings):
         published = db.complete(
             job["id"], job["lease_token"], result_key, summary, revision_saved=ready
         )
+    except ProjectError as exc:
+        db.fail(job["id"], job["lease_token"], "project:" + str(exc)[:480])
     except Exception:
         db.fail(job["id"], job["lease_token"], "assessment_failed")
         log.warning("Assessment %s failed", job["id"])

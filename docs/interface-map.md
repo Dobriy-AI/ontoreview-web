@@ -7,6 +7,8 @@ The web service reads the upstream navigation, CSS and output labels from the pi
 | Original action | Where to find it online | Implementation and limits |
 | --- | --- | --- |
 | Choose source | Build → Upload file or Use saved input | Turtle, RDF/XML including OWL ontologies serialized as RDF/XML, N-Triples, N3, JSON-LD with inline contexts and self-contained LinkML YAML. Select any file and confirm the format, including Turtle saved as .owl. ZIP archives up to 50 MiB and 2,000 entries open locally. Choose one supported file to upload, up to 10 MiB uncompressed. |
+| RDF project | Build → ZIP → Review a project with local imports | Select a root ontology, local imports and optional competency questions. Inspect the selected files before upload. Reuse the saved project or recheck a revised ZIP. |
+| Collection documentation | RDF project → Website | Enable the collection index for one website per ontology. Add up to four additional languages under Documentation. |
 | Quality check only | Build → Quality check only | Built-in rules, ROBOT, HermiT or ELK, offline IRI checks and local OntoCheck metrics. Open a report to see scope and coverage. |
 | Select rules | Build → Settings → Built-in rules | Change severity or turn a check off. Display filters on Quality issues are independent. |
 | Review and repair | Quality issues → Review fixes | Upstream FixSession suggestions, required fields, options, triple previews, safe selection and manual review. Save a separate copy with a patch and a change record. Review up to 1,000 suggestions and apply up to 250 decisions per copy within 64 KiB. |
@@ -26,11 +28,21 @@ The web service reads the upstream navigation, CSS and output labels from the pi
 
 ## Remaining local workflows
 
-- Multi-file projects, import trees, collection sites, custom themes, project configuration and competency questions need a bounded set of related inputs. A hosted worker currently processes one upload or two approved snapshots.
+- Custom themes, automatic configuration discovery, remote imports, LinkML project imports and competency question files with external data remain local workflows.
 - Local AI models, custom provider configuration, and unattended drafting remain local features. Hosted drafts use the pinned prompts with the context available in the saved assessment.
 - Live repository lookups, endpoint checks and OOPS! would send information outside the worker. The worker has no network access.
 - Full CDI generality and scientific interoperability need the original models and domain references. Alignment alone cannot supply those scores.
 - Editing the term database, plugins and local publishing tools remain outside this release.
+
+## Local projects
+
+ZIPs open in the browser. The default still sends a single file. In project mode the browser sends a manifest and the raw bytes of the selected files to the upload endpoint with the project header. The server validates the byte counts, rejects unsafe or overlapping paths, and constructs a fresh uncompressed ZIP snapshot. The limit is 20 files and 10 MiB combined, including the manifest. The source hash identifies that snapshot. The root file hash is in the project details.
+
+Use RDF files with matching extensions. The isolated worker maps each ontology IRI, version IRI, relative file reference and optional explicit alias to a selected file. It checks every import before passing the complete mapping to OntoReview. Cycles use the upstream loader’s visited set. Missing or ambiguous dependencies fail the assessment. Imported terms appear in the term index. External evaluators, comparisons and alignment use root files. Edits apply to the root and leave dependencies intact in the revised ZIP.
+
+Choose one YAML, JSON, CSV, TSV, RQ or SPARQL question file of up to 128 KiB and 25 questions. The upstream evaluator uses the full local graph. Queries are restricted to ASK or SELECT without SERVICE, FROM or additional data files. Query matches and failures appear in the report. The website exporter supports the primary language and up to four more codes. A collection creates one website per selected RDF ontology plus an index. Use .rdf for RDF/XML collection files. Each member needs the required metadata unless that requirement is disabled.
+
+The [project tests](../tests/test_projects.py) compare a separately configured upstream session and site to the hosted worker, including terms, findings, question answers and multilingual data. The [browser test](../scripts/projects.browser.test.mjs) uses a disposable loopback account with a local worker and a fresh session in LOCAL_TEST_SESSION.
 
 ## Fix impact previews
 
