@@ -177,7 +177,9 @@ export function connectGitHub(token) {
     await pushed(revision)
     if (!state.pages) {
       progress('Enabling GitHub Pages…')
-      await api(state.path+'/pages','POST',{source:{branch:t.branch,path:'/'},build_type:'legacy'})
+      // GitHub can enable Pages automatically when gh-pages is first pushed.
+      // Let status() verify the source and build revision even if creation raced.
+      await api(state.path+'/pages','POST',{source:{branch:t.branch,path:'/'},build_type:'legacy'},[409])
     } else if (!changed && state.pages.status==='errored') {
       await api(state.path+'/pages/builds','POST',{})
     }

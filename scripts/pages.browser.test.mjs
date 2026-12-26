@@ -75,7 +75,8 @@ for(const engine of ['chromium','webkit']) {
       if(denied)return reply({},403)
       pages=body
       assert.equal(body.source.branch,'gh-pages')
-      return reply(pages,201)
+      // Newly created gh-pages branches can enable Pages before our POST.
+      return guest ? reply({message:'Pages site already exists'},409) : reply(pages,201)
     }
     if(endpoint==='/pages')return other?reply({source:{branch:'other'}}):pages?reply({...pages,status:built?'built':'building'}):reply({},404)
     if(endpoint==='/pages/builds/latest')return reply({status:'built',commit:built?ref:'d'.repeat(40)})
@@ -143,6 +144,14 @@ for(const engine of ['chromium','webkit']) {
     await pub.getByText('Building',{exact:true}).waitFor()
     assert.equal(await pub.locator('#links a.primary').count(),0)
     assert.equal(created,guest)
+    if(guest) {
+      // A conflict alone must never validate a different publishing source.
+      other=true
+      await pub.click('#check')
+      await pub.getByText(/Pages settings changed/).waitFor()
+      assert.equal(await pub.locator('#links a.primary').count(),0)
+      other=false
+    }
     built=true
     await pub.click('#check')
     await pub.getByText('Published',{exact:true}).waitFor()
