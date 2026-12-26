@@ -5,7 +5,7 @@ const el = id => document.getElementById(id)
 const storageKey = 'ontoreview.build.v1'
 const outputs = {
   check: ['Quality check only', 'Inspect findings and review suggested fixes.', 'Report', 'Run checks'],
-  site: ['Website', 'Searchable documentation with linked term pages.', 'ZIP', 'Build website'],
+  site: ['Website', 'Searchable documentation to download or publish on GitHub Pages.', 'ZIP', 'Build website'],
   single: ['Single HTML file', 'Share a self-contained, portable document.', 'HTML', 'Build HTML'],
   markdown: ['Markdown', 'Editable pages for a repository or documentation site.', 'ZIP', 'Export Markdown'],
   myst: ['MyST / Sphinx', 'Pages and project files ready for Sphinx.', 'ZIP', 'Export MyST'],

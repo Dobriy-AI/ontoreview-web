@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Publish to GitHub Pages | OntoReview</title>
+<link rel="icon" href="/landing/assets/favicon-20261204.svg">
+<link rel="stylesheet" href="/assets/publish.css">
+<script type="module" src="/assets/publish.js"></script>
+</head>
+<body>
+<header><div class="wrap"><a href="/app"><img src="/landing/assets/logo-light.svg" alt="OntoReview" width="182"></a><a href="/app#history" id="back">← Run history</a></div></header>
+<main class="wrap">
+<section class="intro">
+<svg viewBox="0 0 220 220" aria-hidden="true"><path d="M110 8 198 59V161L110 212 22 161V59ZM110 33 176 71V149L110 187 44 149V71Z"/></svg>
+<span class="flag">Website publication</span>
+<h1>Publish to <br>GitHub Pages</h1>
+<p>Turn your documentation into a public, searchable website with a link you can share.</p>
+<div id="source" hidden>
+<h2 id="filename"></h2>
+<p id="info"></p>
+<details><summary>Files to publish</summary><ul id="files"></ul></details>
+<a id="download" download="site.zip">Download site.zip ↓</a>
+</div>
+</section>
+<div class="workflow">
+<section class="panel">
+<p id="loading" role="status">Checking your website…</p>
+<div hidden id="setup">
+<div id="connection">
+<h2>Connect GitHub</h2>
+<p>Use a short-lived personal access token. Your browser sends it directly to GitHub. It stays in memory until you disconnect or leave this page.</p>
+<a class="external" target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new?name=OntoReview+Pages&amp;expires_in=1&amp;contents=write&amp;pages=write&amp;administration=write">Create a GitHub token ↗</a>
+<p class="hint">For an existing repository, select only that repository. Set <strong>Contents</strong>, <strong>Pages</strong> and <strong>Administration</strong> to read and write. To create a repository here, GitHub must also grant access to new repositories.</p>
+<label for="token">GitHub token</label>
+<input id="token" type="password" maxlength="300" autocomplete="off" spellcheck="false" placeholder="Paste your token here">
+<button id="connect" class="primary">Connect GitHub <span aria-hidden="true">→</span></button>
+</div>
+<div hidden id="account"><strong id="identity"></strong><button id="disconnect" class="plain">Disconnect</button></div>
+<div hidden id="choose">
+<h2>Choose a destination</h2>
+<div class="modes"><button aria-pressed="true" id="existing">Existing repository</button><button aria-pressed="false" id="new">Create new</button></div>
+<div id="select">
+<label for="repo">Public repository</label>
+<select id="repo"><option value="">Enter an address below</option></select>
+<button class="plain" id="more" hidden>Load more repositories</button>
+</div>
+<label for="address" id="address-label">GitHub address or owner/repository</label>
+<input id="address" type="text" autocomplete="off" placeholder="owner/ontology-docs" spellcheck="false" maxlength="180">
+<label for="branch">Publication branch</label>
+<input id="branch" type="text" spellcheck="false" autocomplete="off" value="gh-pages" maxlength="100">
+<p class="hint">Use a dedicated public repository or a new branch. Publishing never replaces an unrelated branch or another Pages site.</p>
+<button id="review" class="primary">Review publication →</button>
+</div>
+<div hidden id="confirmation">
+<h2>Review publication</h2>
+<dl><dt>Repository</dt><dd id="target"></dd><dt>Branch</dt><dd id="ref"></dd><dt>Expected site</dt><dd id="url"></dd></dl>
+<p id="changes"></p>
+<p class="notice">The documentation, ontology downloads, credits and website quality findings will be public. Deleting your OntoReview run or ending a guest session will not remove them from GitHub.</p>
+<label class="consent"><input type="checkbox" id="consent">I have permission to publish these files publicly.</label>
+<button id="publish" class="primary" disabled>Publish to GitHub Pages</button>
+<button id="edit" class="plain">Change destination</button>
+</div>
+<div hidden id="result"><h2 id="outcome"></h2><p id="outcome-detail"></p>
+<div id="links"></div>
+<button id="check" hidden>Check deployment</button>
+<button id="again" class="plain">Return to destination</button></div>
+</div>
+<p role="status" id="progress" aria-live="polite"></p>
+<p role="alert" id="error"></p>
+<p id="warning"></p>
+</section>
+<section hidden class="panel" id="history"><h2>Publication history</h2>
+<p class="hint">Your last 20 deployments for this run. Status reflects the last check.</p>
+<div id="receipts"></div></section>
+</div></main>
+</body></html>

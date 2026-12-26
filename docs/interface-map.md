@@ -16,7 +16,8 @@ The web service reads the upstream navigation, CSS and output labels from the pi
 | Resume a review | Run history → Resume review | Save changed fields, options, selections, last edited finding and explicitly kept drafts to the server. Undo a selection without losing edits. Ignore once or remember a matching suggestion for the same reviewer, workspace and ontology. Show ignored → Restore reverses that choice. |
 | AI drafts | Quality issues → Review fixes → AI drafts and definition refinement | Sign in to refine definitions or draft missing descriptions, definitions, domains or ranges. Preview the text, confirm sending it to OpenAI, then review and edit before saving. Only the value you accept goes into the normal repair flow. |
 | Verify edits | Quality issues → Check revised copy | The immediate summary compares built-in findings. Rechecking saves the revised file as a separate input for a full run, comparison or later builds. The earlier assessment keeps its original counts. |
-| Website | Build → Website | ZIP of the upstream static site. Select single or multi-page layout, optional standalone HTML and files for machine readers. No deployment scripts or direct publishing. |
+| Website | Build → Website | ZIP of the upstream static site. Select single or multi-page layout, optional standalone HTML and files for machine readers. |
+| Publish a website | Website result or Run history → Publish to GitHub Pages | Connect a GitHub account and choose or create a dedicated public repository. Review the files, branch and URL, then confirm. The history includes the last reported state and links to the commit and live site. |
 | Portable document | Build → Single HTML file | Self-contained HTML download. Generated HTML is always downloaded as an attachment. |
 | Editable documentation | Build → Markdown or MyST / Sphinx | ZIP of the original exporter output. Sphinx project files are included for MyST. |
 | Control documentation | Build → Documentation, Appearance and graph, Document sections | Language, metadata gate, sections, term index, font, colour, layout and VOWL or UML graph options. Documentation contains built-in checks. Download quality.html for the additional selected checks on the input. |
@@ -32,7 +33,7 @@ The web service reads the upstream navigation, CSS and output labels from the pi
 - Custom themes, automatic configuration discovery, remote imports, LinkML project imports and competency question files with external data remain local workflows.
 - Local AI models, custom provider configuration, and unattended drafting remain local features. Hosted drafts use the pinned prompts with the context available in the saved assessment.
 - BioPortal, repository release metadata, non-HTTPS destinations, automatic redirects and arbitrary remote imports remain outside the hosted checks.
-- Editing the term database, plugins and local publishing tools remain outside this release.
+- Editing the term database, running plugins and executing local shell deployment scripts remain outside this release.
 
 ## Local projects
 
@@ -109,3 +110,13 @@ Three repeated original runs gave identical values. Three fresh worker runs matc
 | Normalised SI | 2 / 41 | 2 / 41 |
 
 The pinned graph is 328,649,957 bytes. On the release host, alignment alone used about 0.6 CPU seconds and 56 MiB peak process memory. CDI used 2.3 CPU seconds and 577 MiB. SI with automatic fields took 7.1 to 7.7 seconds of worker time and 6.8 to 7.4 CPU seconds, with a peak below 580 MiB. A separate 200-definition run used 61 CPU seconds and 579 MiB. These estimates exclude queueing, image transfer and pod startup. Inference uses local CPU only and makes no paid provider calls.
+
+## GitHub Pages
+
+Run migration 008 before the web rollout. Both guests and members may publish a completed website they can open. The isolated /publish document uses its own content security policy, with no tracking, feedback scripts or third-party frames. A personal access token stays in browser memory and goes only to api.github.com. The API and workers do not hold GitHub credentials. Use the linked one-day fine-grained token form. Select a dedicated public repository, grant Contents, Pages and Administration write access and confirm the owner. GitHub requires Administration and Pages to enable a site. Repository creation also needs access to newly created repositories.
+
+The browser reads the authenticated site.zip artifact with the bundled ZIP reader. It publishes the static files directly from the selected branch root with .nojekyll. No workflow permission or workflow file is needed. The default destination is gh-pages. A new empty repository gets an initial .nojekyll on its default branch so the Git data API can create a tree. The publisher checks the target before confirmation and again immediately before writing. It refuses to replace unrelated branches, custom domains or existing sites with a different source. Publication commits contain the generated tree ID in the commit message. Manual edits interrupt automatic updates. Matching trees skip the commit, changed trees use the previous tip as their parent and update without force.
+
+The last 20 browser-reported receipts per user and job are private. The server accepts structured metadata only, rechecks workspace membership and requires a completed website artifact. A receipt is a convenience link, never an authorization decision. The UI checks the commit reported by the Pages build before showing the live link. If the tab is closed during a build, reconnect and check its status in publication history. Guest conversion moves receipts along with the job. Deleting the run cascades to receipts and leaves public GitHub content unchanged.
+
+The browser test in scripts/pages.browser.test.mjs expects a loopback service on port 4208, LOCAL_TEST_SESSION for a disposable member and the Night Sky Atlas fixture. It intercepts GitHub requests and exercises a signed-in Chromium user and a WebKit guest. Tests include failed activation, retry, unrelated work, stale builds, unchanged uploads and non-forced updates. No external repository is modified.

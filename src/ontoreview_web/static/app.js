@@ -1,3 +1,4 @@
+import {publishLinks} from './publish-links.js'
 import {createWorkspacePicker} from './workspace-picker.js'
 import {createBuild, outputName} from './build.js'
 import {projectType,revisedProject} from './source-picker.js'
@@ -160,6 +161,9 @@ async function loadHistory() {
       reviewLink.href = `#${job.profile === 'rules' ? 'issues' : job.profile}/${job.id}`
       reviewLink.textContent = job.review_in_progress ? 'Resume review' : job.state === 'completed' ? 'Open report' : 'View run'
       actions.append(reviewLink)
+      if (job.state === 'completed' && job.output === 'site' && job.summary?.website_ready !== false) {
+        publishLinks(workspace,job,actions)
+      }
       if (!['running', 'uploading'].includes(job.state)) {
         const button = document.createElement('button')
         button.className = 'or-button'
@@ -185,6 +189,9 @@ async function loadHistory() {
   } catch (error) { if (generation === loadGeneration) feedback(error.message) }
 }
 element('refresh').onclick = loadHistory
+window.addEventListener('focus', () => {
+  if (jobs.some(job => job.output === 'site') && !reviews.dirty()) loadHistory()
+})
 element('older-runs').onclick = () => { historyPages++; loadHistory() }
 element('signout').onclick = async () => {
   if (isGuest && !confirm('End this guest session? You will lose access to its progress and results. Download your results or sign in to keep them first.')) return

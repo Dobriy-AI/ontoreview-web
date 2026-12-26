@@ -2,6 +2,7 @@ import {scoringForm, scoreSummary} from './scoring.js'
 import {externalChecks} from './external.js'
 import {reviewProgress} from './progress.js'
 import {fixReview} from './fixes.js'
+import {publishLinks} from './publish-links.js'
 import {fold,outputName} from './build.js'
 import {createWorkspacePicker} from './workspace-picker.js'
 
@@ -165,6 +166,10 @@ export function createReviews({build, root, api, workspace, feedback, runAnalysi
       download.title = Math.ceil(file.bytes / 1024) + ' KB'
       if (file.name !== 'quality.html' && !file.name.includes('.patch.') && !file.name.endsWith('json')) download.classList.add('primary')
       group.append(download)
+      if (file.name === 'site.zip') {
+        download.classList.remove('primary')
+        publishLinks(workspace(),job,group)
+      }
     }
     for (const note of web.notes || []) group.append(paragraph(note))
     return group

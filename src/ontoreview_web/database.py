@@ -138,6 +138,12 @@ class Database:
                                WHERE workspace_id=%s AND reviewer=%s ON CONFLICT DO NOTHING""",
                             (personal_id, subject, guest["id"], guest["subject"]),
                         )
+                        c.execute(
+                            """UPDATE pages_publications SET publisher=%s
+                               WHERE publisher=%s AND job_id IN
+                               (SELECT id FROM jobs WHERE workspace_id=%s)""",
+                            (subject, guest["subject"], guest["id"]),
+                        )
                         # Keep original creator and storage keys so active workers can finish.
                         c.execute(
                             "UPDATE jobs SET workspace_id=%s WHERE workspace_id=%s",
@@ -313,11 +319,52 @@ class Database:
                 """SELECT j.*, EXISTS (SELECT 1 FROM review_progress p
                     WHERE p.job_id=j.id AND p.reviewer=%s AND NOT p.finished)
                     OR EXISTS (SELECT 1 FROM draft_candidates d WHERE d.job_id=j.id
-                    AND d.reviewer=%s AND d.candidate IS NOT NULL) AS review_in_progress
+                    AND d.reviewer=%s AND d.candidate IS NOT NULL) AS review_in_progress,
+                   (SELECT jsonb_build_object('repository',repository,'branch',branch,
+                     'revision',revision,'status',status) FROM pages_publications
+                     WHERE job_id=j.id AND publisher=%s ORDER BY updated_at DESC LIMIT 1)
+                     AS publication
                    FROM jobs j WHERE workspace_id=%s AND state!='deleting'
                    AND (%s::timestamptz IS NULL OR created_at<%s::timestamptz)
                    ORDER BY created_at DESC LIMIT %s""",
-                (reviewer, reviewer, workspace, before, before, limit),
+                (reviewer, reviewer, reviewer, workspace, before, before, limit),
+            ).fetchall()
+
+    def publications(self, workspace, job, publisher, receipt=None):
+        with self.pool.connection() as c:
+            if receipt:
+                if not c.execute(
+                    "SELECT 1 FROM jobs WHERE workspace_id=%s AND id=%s AND state='completed' FOR UPDATE",
+                    (workspace, job),
+                ).fetchone():
+                    raise ReviewConflict
+                c.execute(
+                    """INSERT INTO pages_publications
+                       (job_id,publisher,repository,branch,revision,status)
+                       VALUES (%s,%s,%s,%s,%s,%s)
+                       ON CONFLICT (job_id,publisher,repository,branch,revision)
+                       DO UPDATE SET status=EXCLUDED.status,updated_at=now()""",
+                    (
+                        job,
+                        publisher,
+                        receipt.repository,
+                        receipt.branch,
+                        receipt.revision,
+                        receipt.status,
+                    ),
+                )
+                c.execute(
+                    """DELETE FROM pages_publications WHERE ctid IN
+                       (SELECT ctid FROM pages_publications WHERE job_id=%s AND publisher=%s
+                       ORDER BY updated_at DESC OFFSET 20)""",
+                    (job, publisher),
+                )
+            return c.execute(
+                """SELECT repository,branch,revision,status,updated_at
+                   FROM pages_publications p JOIN jobs j ON j.id=p.job_id
+                   WHERE p.job_id=%s AND j.workspace_id=%s AND publisher=%s
+                   ORDER BY updated_at DESC LIMIT 20""",
+                (job, workspace, publisher),
             ).fetchall()
 
     def job(self, workspace, ident):

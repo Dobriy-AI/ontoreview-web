@@ -12,7 +12,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import HTTPException, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from . import batches, drafts, external, progress
 from .contracts import MAX_INPUT, MAX_REFERENCES, MAX_RESULT, SCHEMAS, bundle_inputs
@@ -47,6 +47,25 @@ class AnalysisRequest(BaseModel):
     alignment: Alignment | None = None
 
 
+class PublicationReceipt(BaseModel):
+    # Store only private link metadata. Never accept access tokens or user-supplied URLs.
+    model_config = ConfigDict(extra="forbid")
+    repository: str = Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}/[a-zA-Z0-9._-]{1,100}$")
+    branch: str = Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$")
+    revision: str = Field(pattern=r"^[a-f0-9]{40}$")
+    status: Literal["pushed", "building", "live", "failed"]
+
+    @model_validator(mode="after")
+    def valid_target(self):
+        if (
+            self.repository.split("/")[1] in (".", "..")
+            or ".." in self.branch
+            or self.branch.endswith((".", ".lock"))
+        ):
+            raise ValueError("Invalid publication destination")
+        return self
+
+
 def register_reviews(app, db, objects, settings, workspace_access, current_user, public_job):
     def read_result(request: Request, workspace_id: UUID, job_id: UUID):
         workspace_access(request, workspace_id)
@@ -65,6 +84,31 @@ def register_reviews(app, db, objects, settings, workspace_access, current_user,
             return document
         except Exception:
             raise HTTPException(503, "The result could not be loaded. Please retry.") from None
+
+    pages_path = "/api/workspaces/{workspace_id}/jobs/{job_id}/publications"
+
+    def website(request, workspace_id, job_id):
+        user, _ = workspace_access(request, workspace_id)
+        document = load_result(workspace_id, job_id)
+        for index, file in enumerate(document.get("web", {}).get("artifacts", [])):
+            if file["name"] == "site.zip" and file.get("data"):
+                return user["subject"], index
+        raise HTTPException(409, "Build a website successfully before publishing this run.")
+
+    @app.get(pages_path)
+    def publications(request: Request, workspace_id: UUID, job_id: UUID):
+        publisher, index = website(request, workspace_id, job_id)
+        return {"artifact": index, "history": db.publications(workspace_id, job_id, publisher)}
+
+    @app.put(pages_path)
+    def record_publication(
+        request: Request, workspace_id: UUID, job_id: UUID, receipt: PublicationReceipt
+    ):
+        publisher, _ = website(request, workspace_id, job_id)
+        try:
+            return {"history": db.publications(workspace_id, job_id, publisher, receipt)}
+        except ReviewConflict:
+            raise HTTPException(409, "The website is no longer available.") from None
 
     def draft_for(request, workspace_id, job_id, suggestion_id):
         user, _ = workspace_access(request, workspace_id)

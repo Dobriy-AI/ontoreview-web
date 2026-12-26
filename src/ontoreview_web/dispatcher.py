@@ -224,6 +224,8 @@ def process(job, db, objects, workers, settings):
         ready = web.get("revision", {}).get("name") in artifacts and (
             output == "check" or export in artifacts
         )
+        if output == "site":
+            summary = {**summary, "website_ready": "site.zip" in artifacts}
         published = db.complete(
             job["id"], job["lease_token"], result_key, summary, revision_saved=ready
         )

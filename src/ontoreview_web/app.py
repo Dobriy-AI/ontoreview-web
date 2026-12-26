@@ -51,6 +51,7 @@ def public_job(row):
         "finished_at",
     )
     return {key: row[key] for key in fields} | {
+        "publication": row.get("publication"),
         "review_in_progress": row.get("review_in_progress", False),
         "output": row.get("options", {}).get("build", {}).get("output", "check")
         if row["profile"] == "rules"
@@ -127,6 +128,14 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
             "frame-src 'self' https://featurehub.dobriy.ai https://www.youtube-nocookie.com; "
             "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         )
+        # The token-entry document never runs analytics, feedback or other third-party code.
+        if request.url.path in {"/publish", "/assets/publish.html"}:
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
+                "img-src 'self'; connect-src 'self' https://api.github.com; "
+                "frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+            )
+            response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
         return response
 
     def current_user(request):
@@ -443,6 +452,12 @@ def create_app(settings=None, *, database=None, storage=None, organisations=None
     app.mount("/assets", StaticFiles(directory=assets), name="assets")
     landing = Path(__file__).with_name("landing")
     app.mount("/landing", StaticFiles(directory=landing), name="landing")
+
+    @app.get("/publish", include_in_schema=False)
+    def publish(request: Request):
+        if not db.session(request.cookies.get(COOKIE), request.state.origin):
+            return RedirectResponse("/auth", status_code=303)
+        return FileResponse(assets / "publish.html")
 
     @app.get("/presentation/ontoreview.css", include_in_schema=False)
     def upstream_css():

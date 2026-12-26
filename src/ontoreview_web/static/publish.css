@@ -1,0 +1,72 @@
+@font-face{font-family:HK;src:url(/landing/assets/hk-regular.otf)}
+@font-face{font-family:HK;src:url(/landing/assets/hk-bold.otf);font-weight:700}
+*{box-sizing:border-box}
+[hidden],p:empty{display:none!important}
+:root{--ink:#101a2d;--blue:#304ddb;--line:#dce4f2;--muted:#495e79}
+body{margin:0;color:var(--ink);font:17px/1.48 HK,system-ui,sans-serif;background:#f5f8fe}
+a{color:var(--blue);text-decoration:none;font-weight:bold}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+.wrap{margin:auto;width:min(1080px,92%)}
+header{background:white;border-bottom:1px solid var(--line)}
+header div,#account{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header div{min-height:82px}
+header img{display:block;max-width:41vw}
+main{display:grid;grid-template-columns: .9fr 1.15fr;gap:28px;padding:clamp(28px,6vw,80px) 0;align-items:start}
+section{padding:clamp(26px,3.8vw,48px);border-radius:24px;overflow-wrap:anywhere;box-shadow:0 24px 55px -27px #1f396834}
+.workflow,.intro{min-width:0}
+.intro{background:var(--ink);color:white;position:relative;overflow:hidden;isolation:isolate}
+.intro svg{position:absolute;width:420px;right:-210px;bottom:-204px;transform:rotate(14deg);fill:none;stroke:#e8f767;stroke-width:2;opacity:.22;z-index:-1}
+.flag{color:#eaf66b;font-size:15px;font-weight:bold}
+h1,h2{margin:0;line-height:1.07;letter-spacing:-.04em}
+h1{font-size:clamp(38px,4.6vw,58px);margin-top:22px}
+h2{font-size:30px}
+#source{border-top:1px solid #ffffff3b;padding-top:24px;margin-top:30px}
+#source h2{font-size:24px}
+#info{margin-top:5px}
+.intro p{color:#cfd9ec}
+.intro a,.intro summary{color:#7fe6b4;font-weight:bold}
+summary{cursor:pointer}
+details{margin-bottom:16px}
+#files{max-height:215px;overflow:auto;padding:0;list-style:none;font:14px/1.6 monospace}
+.panel{background:white;border:1px solid var(--line)}
+.panel+.panel{margin-top:24px}
+p,dt{color:var(--muted)}
+.hint,dt,#receipts{font-size:15px}
+label,button,select,input{font:inherit}
+label{display:block;margin:20px 0 7px;font-weight:bold;font-size:16px}
+button,input,select,.primary{width:100%;border:1px solid #c5d2e8;border-radius:10px;min-height:49px;background:white;padding:10px 14px;color:var(--ink)}
+button,.primary{font-weight:bold;cursor:pointer}
+button:hover{background:#edf1fe}
+:focus-visible{outline:3px solid #6487ef;outline-offset:3px}
+button:disabled{opacity:.55;cursor:default}
+.primary{display:block;background:var(--blue);color:white;border-color:transparent;margin-top:20px;text-align:center;padding:14px;font-size:18px}
+.primary:hover{background:#263fbc}
+.plain{width:auto;color:var(--blue);border:none;padding:6px 0;background:none!important;font-size:16px}
+.plain:hover{text-decoration:underline}
+#account{padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:22px;color:#0c704b;flex-wrap:wrap}
+.modes{display:flex;background:#f0f3fa;padding:5px;border-radius:12px;margin:20px 0}
+.modes button{min-width:0;background:transparent;font-size:15px;min-height:42px;padding:7px;border-color:transparent;color:var(--muted)}
+.modes [aria-pressed=true]{background:white;color:var(--blue);box-shadow:0 2px 6px #1e3c6512}
+.notice,#progress,#error,#warning{border-radius:10px;padding:15px;margin-bottom:0;background:#f5fac4;color:#373e15}
+#progress{color:#1e3ea8;background:#edf1ff}
+#error{background:#fff0f2;color:#991e3d}
+.consent{display:flex;align-items:flex-start;gap:12px}
+input[type=checkbox]{width:21px;height:21px;min-height:0;flex:none;margin:1px 0;accent-color:var(--blue)}
+dd{margin:1px 0 11px;font-weight:bold}
+#links a{margin:14px 0;display:block}
+#receipts article{padding-top:16px;border-top:1px solid var(--line);margin-top:16px}
+#receipts p{margin:4px 0}
+#receipts a{margin-right:15px}
+#receipts button{margin-right:14px;min-height:40px}
+@media(max-width:800px){
+main{grid-template-columns:1fr;gap:18px;padding:22px 0}
+section{padding:24px;border-radius:18px}
+.intro>p,.flag{display:none}
+.intro h1{font-size:clamp(28px,7vw,33px);margin:0}
+.intro svg{right:-248px;bottom:-216px}
+#source{margin-top:17px;padding-top:17px}
+#source h2{font-size:21px}
+#info,details{margin-bottom:8px}
+header div{min-height:68px;font-size:15px}
+h2{font-size:26px}
+}
